@@ -1,0 +1,16 @@
+name: Demonstrate offline release gate
+on:
+  workflow_dispatch:
+jobs:
+  intentionally-failing-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: docker compose up -d --build api worker
+      - run: pip install -r apps/api/requirements.txt -e packages/sdk-python
+      - run: python scripts/demo.py
+      - run: python scripts/demo_regression_cli.py --block
+        # The script verifies the real CLI exits 1 for the deliberately degraded fixture.

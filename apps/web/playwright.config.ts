@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./e2e',use:{baseURL:process.env.EVALFORGE_WEB_URL||'http://localhost:13000',viewport:{width:1440,height:900},headless:true,channel:process.env.EVALFORGE_BROWSER||undefined},timeout:60000});

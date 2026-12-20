@@ -1,0 +1,28 @@
+{
+  "environment": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "benchmarks": [
+    {
+      "cases": 100,
+      "metric_seconds": 0.0010034999995696126,
+      "cases_per_second": 99651.22077019296,
+      "aggregation_seconds": 7.899999945948366e-05,
+      "mean": 0.9090909090909091
+    },
+    {
+      "cases": 1000,
+      "metric_seconds": 0.012317099999563652,
+      "cases_per_second": 81187.94196973526,
+      "aggregation_seconds": 0.0006587999996554572,
+      "mean": 0.9090909090909091
+    },
+    {
+      "cases": 10000,
+      "metric_seconds": 0.17198240000107035,
+      "cases_per_second": 58145.48465388182,
+      "aggregation_seconds": 0.0031714999986434123,
+      "mean": 0.9090909090909091
+    }
+  ],
+  "scope": "single process deterministic CPU benchmark; excludes network, database, workers and LLMs"
+}

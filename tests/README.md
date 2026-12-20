@@ -1,0 +1,1 @@
+Integration tests live in apps/api/tests. Browser tests are in apps/web/e2e, and SDK tests in packages/sdk-python/tests. All use the local EvalForge infrastructure or controlled provider responses.

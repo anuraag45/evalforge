@@ -1,0 +1,4 @@
+{"id":"grounded-1","input":"What is the return window?","reference_answer":"30 days","contexts":[{"id":"refund","text":"Returns are accepted for 30 days."}],"candidate":"Returns are accepted for 30 days.","metric":"groundedness","expected":1}
+{"id":"grounded-2","input":"What is the return window?","reference_answer":"30 days","contexts":[{"id":"refund","text":"Returns are accepted for 30 days."}],"candidate":"Returns are accepted for 90 days.","metric":"groundedness","expected":0}
+{"id":"relevance-1","input":"What are the support hours?","reference_answer":"9 AM to 5 PM","candidate":"Support is open from 9 AM to 5 PM.","metric":"answer_relevance","expected":1}
+{"id":"relevance-2","input":"What are the support hours?","reference_answer":"9 AM to 5 PM","candidate":"Our products are available in blue.","metric":"answer_relevance","expected":0}

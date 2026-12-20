@@ -1,0 +1,8 @@
+# Security
+EvalForge uses Argon2 password hashing, SHA-256 digests of high-entropy session and API credentials, 12-hour session expiry, credential revocation, and project membership checks. Sessions use bearer headers rather than ambient browser cookies. Browser tokens live in sessionStorage. Owner-only sensitive operations include membership, key management and approved baseline creation. Provider endpoint hosts are fixed and credentials are read from server environment variables.
+
+Imported data and candidate output are untrusted. Pydantic bounds many fields and upload content, SQLAlchemy binds values, and response text is displayed as text. Trace redaction covers common credential patterns and avoids storing arbitrary span response text. Judge prompts place instructions in the system message and candidate data in JSON.
+
+Threat assumptions: local loopback demo, trusted operators, isolated database and queue. Configure TLS, strong database password, restricted network, authorization rate limits and resource quotas before exposing a service. Browser XSS remains a risk for bearer tokens. Redaction is heuristic and cannot guarantee sensitive content removal. No live-provider security testing or external penetration test has been performed. LLM-assisted scoring may be influenced by adversarial data and should be validated with labeled examples.
+
+Verification: npm audit and pip-audit against the pinned dependency list reported zero known vulnerabilities on 2026-12-20. Python audit report is stored at docs/python-audit.json. API tests exercise workspace isolation, scoped API key revocation, validation and credential redaction. Local JSON Schema references are enforced to prevent external-reference resolution.

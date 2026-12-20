@@ -1,0 +1,36 @@
+{
+  "environment": "Windows-11-10.0.26300-SP0",
+  "results": [
+    {
+      "cases": 100,
+      "concurrency": 1,
+      "import_seconds": 0.028729899999234476,
+      "execution_seconds": 1.4095233000007283,
+      "cases_per_second": 70.94597159191929,
+      "run_summary_seconds": 0.01133290000143461,
+      "self_comparison_seconds": 0.0473760000004404,
+      "average_trace_ingestion_seconds": 0.012235409999993863
+    },
+    {
+      "cases": 100,
+      "concurrency": 4,
+      "import_seconds": 0.01691919999939273,
+      "execution_seconds": 0.8384459999997489,
+      "cases_per_second": 119.26826533853098,
+      "run_summary_seconds": 0.017684699998426368,
+      "self_comparison_seconds": 0.06142030000046361,
+      "average_trace_ingestion_seconds": 0.009242599999925005
+    },
+    {
+      "cases": 1000,
+      "concurrency": 4,
+      "import_seconds": 0.15029409999988275,
+      "execution_seconds": 7.782212900001468,
+      "cases_per_second": 128.49815506843964,
+      "run_summary_seconds": 0.10574269999960961,
+      "self_comparison_seconds": 0.562417799999821,
+      "average_trace_ingestion_seconds": 0.010380729999997129
+    }
+  ],
+  "limitations": "Local fixture with synthetic inputs, API polling included; no paid provider requests."
+}
