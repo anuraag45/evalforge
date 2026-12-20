@@ -2,13 +2,19 @@
 
 EvalForge is a developer-first workspace for LLM evaluation, RAG benchmarking, AI-agent tracing, and automated regression gates. It runs locally with a deterministic fixture provider and supports live Gemini, OpenAI, and Anthropic adapters.
 
-**License:** MIT · **Verification:** local Docker and browser workflows · **Hosted CI:** unverified
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[GitHub Actions](https://github.com/anuraag45/evalforge/actions) · [Architecture](docs/ARCHITECTURE.md) · [Portfolio context](PORTFOLIO_CONTEXT.md)
 
 ## Why EvalForge
 
 Prompt and model changes can improve average quality while breaking particular cases, increasing latency, or weakening grounding. EvalForge records the inputs, outputs, and scoring evidence behind each run so a team can reproduce the comparison and decide whether to release.
 
-It’s designed for LLM application engineers, RAG developers, and platform or QA teams. Use it to evaluate prompt changes against a fixed dataset, compare model configurations, investigate retrieval and citation failures, inspect agent tool calls, or enforce a baseline in CI.
+**Who it’s for.** LLM application engineers, RAG developers, and platform or QA teams.
+
+- Compare two prompts or model configurations on the same dataset and inspect the cases behind the aggregate change.
+- Diagnose a support answer by checking retrieval, citations, and the reference answer separately.
+- Follow an agent’s spans and compare observed tool calls with expected names and arguments.
+- Gate releases on exact match, quality drop, schema validity, P95 latency, or estimated cost.
 
 ## Product walkthrough
 
@@ -28,7 +34,11 @@ It’s designed for LLM application engineers, RAG developers, and platform or Q
 | Release gates | Approved baselines, regression policies, PASS/FAIL/INCONCLUSIVE, downloadable reports, CI-compatible exit codes |
 | Developer tools | OpenAPI, generated TypeScript contract, Python SDK and CLI, Docker Compose, Alembic migrations, local fault and benchmark scripts |
 
-EvalForge preserves configurations and scoring evidence with each run. An unavailable score stays null, and a skipped case remains distinguishable from a failed or scored case. The offline fixture exercises the same worker and persistence path as live inference.
+### Technical differentiators
+
+- **Reconstructable experiments.** Runs retain immutable dataset and prompt versions and copy provider, pricing, and judge configuration. Paired comparisons retain case evidence behind the deltas.
+- **Explicit missing evidence.** A measured zero, missing score, failed generation, and skipped case are represented separately.
+- **Repeatable offline execution.** The fixture adapter uses the same worker, persistence, scoring, and release-gate path as live inference. Fixture answers, token counts, and prices are simulated.
 
 ## Architecture and execution
 
@@ -47,7 +57,13 @@ flowchart LR
   W --> M[Deterministic evaluator and judge]
 ```
 
-PostgreSQL owns workspaces, projects, immutable dataset and prompt versions, rubric versions, experiment configurations, case and metric results, import state, traces, and release gates. Redis transports work. The five Compose services are web, API, database, Redis, and worker.
+### Database model
+
+Workspaces and memberships control project access. Projects contain datasets and case versions, prompt templates and versions, model configurations, and numbered judge rubrics. An experiment configuration links immutable inputs to runs, case results, and metric evidence. Foreign keys and uniqueness constraints preserve that lineage. PostgreSQL also records imports, traces and spans, audit events, policies, and regression results.
+
+### Evaluation execution
+
+The five Compose services are web, API, PostgreSQL, Redis, and the Celery worker. Redis transports work. PostgreSQL holds durable state.
 
 1. The API checks project access and commits an immutable configuration and pending cases before dispatch.
 2. A worker takes a PostgreSQL advisory lock for the run, reserves request budget, and executes a bounded batch.
@@ -55,7 +71,9 @@ PostgreSQL owns workspaces, projects, immutable dataset and prompt versions, rub
 4. Cancellation halts new batches. In-flight work can finish, and unexecuted cases become skipped.
 5. Late acknowledgements and a periodic database sweep recover interrupted runs. Unique case-result constraints and conditional writes protect recorded results. External inference can repeat after a crash.
 
-Dataset edits publish new versions. Imports persist progress during validation and publish the dataset version atomically. Runs retain dataset and prompt version IDs and copy provider, pricing, and judge settings. See the [schema and execution diagrams](docs/ARCHITECTURE.md) and [design decisions](docs/DECISIONS.md).
+### Dataset and prompt versioning
+
+Dataset edits and imports publish new versions. Prompt edits produce immutable versions with preview, diff, and approval workflows. Imports persist progress during validation and publish the dataset version atomically. Runs retain dataset and prompt version IDs and copy provider, pricing, and judge settings. See the [schema and execution diagrams](docs/ARCHITECTURE.md) and [design decisions](docs/DECISIONS.md).
 
 ## Evaluation methodology
 
@@ -75,12 +93,16 @@ Dataset edits publish new versions. Imports persist progress during validation a
 | Reciprocal rank | Inverse rank of the first relevant result, 0 if none is retrieved |
 | Citation precision | Unique valid cited IDs divided by unique cited IDs |
 | Citation recall | Unique expected citations found divided by unique expected citations |
-| Tool accuracy | One-to-one name and argument matches divided by the larger of expected and observed call counts |
+| Tool accuracy | Greedy one-to-one matches by name and expected argument subset, divided by the larger call count. Two empty lists score 1 |
 | Latency | Provider adapter wall-clock duration |
 | Tokens | Reported input plus output tokens when available |
 | Estimated cost | Weighted token counts using the snapshotted per-million-token prices |
 
-RAG evaluation separates retrieval quality (recall and reciprocal rank) from answer grounding and citation quality. Agent traces show parent/child spans and timestamp-offset duration bars, with token counts, errors, retries and expected tool-call checks. See [metric edge cases](docs/EVALUATION_METRICS.md).
+### RAG and agent traces
+
+Submit ranked document IDs, expected IDs, contexts, citations, and reference answers where available. Recall and reciprocal rank score retrieval. Citation and answer metrics evaluate the corresponding supplied evidence. Groundedness judging can score generated answers against context. Agent traces show parent/child spans and timestamp-offset duration bars, with token counts, errors, retries and expected tool-call checks. See [metric edge cases](docs/EVALUATION_METRICS.md).
+
+### LLM-assisted evaluation
 
 The six built-in judge rubrics cover answer relevance, groundedness, reference consistency, context utilization, response completeness, and task completion. Custom rubrics combine criteria and scoring guidance in immutable numbered versions. Candidate content is passed as untrusted data. Responses are validated for a score in [0, 1], evidence and explanation. Structured output and instruction isolation reduce some risks, and judge results remain probabilistic.
 
@@ -89,16 +111,26 @@ The six built-in judge rubrics cover answer relevance, groundedness, reference c
 Requires Docker Compose and Python 3.12+ for scripts. Node.js 24 is used for local frontend development and tests.
 
 ```sh
+git clone https://github.com/anuraag45/evalforge.git
+cd evalforge
 docker compose up -d --build --wait
 python -m venv .venv
-# Activate .venv using your shell, then:
+```
+
+Activate with `source .venv/bin/activate` on POSIX or `.\.venv\Scripts\Activate.ps1` in PowerShell, then seed the offline demo.
+
+```sh
 python -m pip install -r apps/api/requirements.txt -e packages/sdk-python
 python scripts/demo.py
 ```
 
 Open [localhost:13000](http://localhost:13000). Sign in as `demo@evalforge.local` with `EvalForge-demo-local-2026`. This synthetic local demo creates two 80-case fixture runs with 90% and 60% exact match and both passing and failing gates. The [five-minute interview guide](docs/INTERVIEW_GUIDE.md) covers datasets, results, release decisions and traces.
 
-For Gemini, set `GEMINI_API_KEY` privately on the server before recreating the API and worker. Add a Gemini model configuration, choose a small request budget, and use synthetic cases. Run `python scripts/live_gemini_demo.py` to reproduce the local validation. Provider eligibility and rates depend on the account and model. The app records configured prices, while billing is handled by the provider.
+### Live Gemini evaluation
+
+Start with the seeded stack. Supply `GEMINI_API_KEY` privately in the server environment and recreate the API and worker with `docker compose up -d --wait api worker`. Run `python scripts/live_gemini_demo.py` to submit two synthetic cases to Gemini 3.5 Flash-Lite. Select the **Gemini live validation** project and open **Experiments** to inspect model responses and custom rubric evidence. You can also configure a Gemini provider and start a small evaluation in the UI. Provider eligibility and rates depend on your account. EvalForge reports estimates from configured prices.
+
+### Docker deployment
 
 For private deployment, use `docker compose -f compose.yml -f compose.production.yml up -d --build --wait` after setting strong database credentials and an HTTPS origin. See [deployment, backups and configuration](docs/DEPLOYMENT.md).
 
@@ -114,13 +146,18 @@ from evalforge import EvalForgeClient
 
 with EvalForgeClient("http://localhost:18090", os.environ["EVALFORGE_API_KEY"],
                      os.environ["EVALFORGE_PROJECT_ID"]) as client:
-    for dataset in client.datasets.list():
-        print(dataset["name"], dataset["id"])
+    dataset = client.datasets.create("Support smoke test")
+    version = client.datasets.upload(
+        dataset.id,
+        '{"id":"refund","input":"What is the refund window?","expected_output":"30 days"}',
+    )
+    print(version["id"])
 ```
 
 ```sh
 evalforge datasets list
 evalforge experiments status RUN_ID
+evalforge export RUN_ID --output results.json
 evalforge regression check BASELINE_ID POLICY_ID CANDIDATE_ID
 ```
 
@@ -149,7 +186,18 @@ These measurements use synthetic cases on one local Docker environment.
 
 Passwords use Argon2. Session and scoped key values are hashed at rest. Access is checked server-side. The API applies request bounds and throttling, provider hosts are fixed, and credentials are injected server-side. Production mode rejects demo credentials and closes registration by default. See [security policy](SECURITY.md).
 
-The engineering challenges were recovering queue work without duplicating results, publishing imports atomically, and preserving the distinction between failed, skipped and unavailable evidence. Advisory locks and database constraints favor a simple deployment model. Budgets and database writes do not provide exactly-once external billing. The product uses browser session storage, operator-level provider secrets, and buffered comparisons. Larger-scale pagination, tenant quotas, retention, and broader judge calibration remain useful next steps. Hosted CI, external TLS, production-scale testing and live OpenAI/Anthropic inference remain unverified.
+### Engineering decisions and trade-offs
+
+| Challenge | Implementation and trade-off |
+|---|---|
+| Recover work after an interruption | PostgreSQL records work before dispatch. Redis delivery, late acknowledgements, and a periodic recovery sweep resume incomplete work. Advisory locks and guarded writes protect case records. External model calls may repeat. |
+| Show import progress without publishing partial inputs | Imports commit validated case counts and publish the finished version atomically. A retry reparses its bounded source. |
+| Compare runs with incomplete evidence | Compatible runs pair cases by identity. Missing scores are excluded from aggregates and may make release gates inconclusive. |
+| Control spend | Request budgets reserve possible attempts up front. Monetary budgets depend on recorded estimates and can be exceeded by an in-flight call. |
+
+### Known limitations and roadmap
+
+External TLS, production-scale testing, and live OpenAI and Anthropic calls remain unverified. Browser bearer sessions use session storage, provider secrets are operator-scoped, and comparisons are buffered. Possible next steps include SQL-side reporting at higher volumes, tenant quotas and secret isolation, retention controls, and broader judge calibration. [Acceptance matrix](docs/ACCEPTANCE.md)
 
 ## Repository map
 

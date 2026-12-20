@@ -1,6 +1,6 @@
 # EvalForge final hardening status — 2026-12-20
 
-The existing FastAPI/PostgreSQL/Celery/Redis/Next.js architecture remains in place. Local development stack is running. No external deployment, push or registry publish was performed.
+The existing FastAPI/PostgreSQL/Celery/Redis/Next.js architecture remains in place. Local development stack is running. The deployment verification is local. There is no hosted application or package registry release.
 
 ## Completed
 - Gemini Flash-Lite adapter: actual real worker-backed generation and rubric scoring on two synthetic evaluation cases. Mean exact match and rubric 1.0, mean generation latency 905.9 ms, P95 925.1 ms, 87 generation tokens. Configured price zero; billing not independently verified. Separate six-case live calibration matched six human labels. See docs/gemini-live-run.json and docs/gemini-calibration.json.
@@ -20,7 +20,7 @@ The existing FastAPI/PostgreSQL/Celery/Redis/Next.js architecture remains in pla
 ## External and remaining limits
 OpenAI/Anthropic live credentials are absent; controlled tests pass but their live inference remains unverified. Gemini is tested with the supplied user credential and limited synthetic requests. User key is injected only at runtime and excluded from the repository. The calibration set is tiny and cannot prove judge reliability or injection immunity.
 
-External TLS, hosted CI, external deployment/security testing, enterprise per-project secret isolation, persistent quotas, full retention and large-scale load testing are not verified. Provider calls can repeat on worker recovery and incur costs; monetary limits stop after recorded usage, allowing in-flight costs. Browser sessions are bearer tokens in sessionStorage. Several collections still have bounded fixed-size listing; comparison is buffered. All scoped core workflows are operational. See docs/ACCEPTANCE.md for the detailed audit and docs/DEPLOYMENT.md for configuration.
+External TLS, hosted application deployment, external security testing, enterprise per-project secret isolation, persistent quotas, full retention and large-scale load testing are not verified. Provider calls can repeat on worker recovery and incur costs; monetary limits stop after recorded usage, allowing in-flight costs. Browser sessions are bearer tokens in sessionStorage. Several collections still have bounded fixed-size listing; comparison is buffered. All scoped core workflows are operational. See docs/ACCEPTANCE.md for the detailed audit and docs/DEPLOYMENT.md for configuration.
 
 ## Portfolio publication
-The README and portfolio context document the verified local implementation. Both pre-publication commits and their tracked objects were screened for provider/token signatures, private keys, non-example environment files, DSNs, personal email addresses and absolute Windows paths. Public demo credentials and contact placeholders are intentional. Hosted CI remains unverified until publication.
+The README and portfolio context document the verified local implementation. The full local Git history and tracked files were screened for provider keys, API tokens, private keys, database credentials, non-example environment files, personal identifiers, absolute local paths, and sensitive logs. The local development defaults and synthetic fixture credentials are intentional. See [GitHub Actions](https://github.com/anuraag45/evalforge/actions) for hosted CI status.

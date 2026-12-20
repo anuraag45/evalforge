@@ -1,6 +1,6 @@
 # Architectural decisions
 - A modular FastAPI service and Celery worker share PostgreSQL schemas. This limits operational overhead.
-- Environment-held provider credentials avoid browser exposure and simplify local demo setup.
+- Server-side environment variables or mounted secret files supply provider credentials. The browser receives model configuration and evaluation results.
 - Fixture providers exercise the identical worker and scoring path as live providers.
 - PostgreSQL row locks and durable result identifiers control duplicate tasks. External inference is at-least-once if a worker dies during a request.
 ## Dependency compatibility

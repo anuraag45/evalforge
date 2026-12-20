@@ -1,5 +1,7 @@
 name: CI
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   integration:
     runs-on: ubuntu-latest
@@ -13,7 +15,7 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - run: docker compose up -d --build
+      - run: docker compose up -d --build --wait --wait-timeout 120
       - run: pip install -r apps/api/requirements.txt -e packages/sdk-python
       - run: pytest apps/api/tests packages/sdk-python/tests
         env:

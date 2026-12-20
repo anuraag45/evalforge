@@ -18,14 +18,14 @@ Audited original directive, implementation, documentation, database schema, UI a
 | P1 | Model comparison, RAG, agent trace evidence and regression | Verified core | Paired deltas, aggregate/distribution charts, trace trees, PASS/FAIL gates; SDK CLI exit codes |
 | P1 | Browser accessibility, loading/empty/errors, long text, dark and responsive | Verified sampled | All 11 sections inspected at desktop and 390px; keyboard modal Escape, no page overflow, auth errors, invalid import, screenshots |
 | P1 | Clean deployment, migrations, persistence, backups, restore, restart | Verified local | Separate production-mode Compose project, all health checks, backup/restore and volume persistence |
-| P2 | SDK/CLI, API contract, docs, CI examples | Verified locally | SDK/CLI tests, generated OpenAPI and TS, docs. Remote CI execution unverified |
+| P2 | SDK/CLI, API contract, docs, CI examples | Verified locally | SDK/CLI tests, generated OpenAPI and TS, docs. [Current hosted CI status](https://github.com/anuraag45/evalforge/actions) |
 | P2 | Benchmark API percentile, throughput, DB, concurrent runs, import, trace | Verified local | Measurements in benchmark JSON files; fixture and live model timing separate |
 | P2 | Interview readiness, screenshots | Verified | Five-minute guide, 30 grounded Q&A, real screenshots |
 | P2 | Large-scale production/advanced visualization | Partial | Full SQL-side pagination/aggregation, per-tenant quotas, large-scale fault/traffic tests, more trace filtering and formal significance testing remain |
 
 ## Remaining limitations and external blockers
-- OpenAI/Anthropic live calls require respective credentials; both controlled adapters are tested. Gemini is operational with the user-provided key. Configured free-tier prices are estimates, not billing verification.
-- No external TLS termination, hosted CI, public deployment, penetration test or operational disaster recovery environment was authorized. The production-mode simulation used an HTTPS-origin setting with local HTTP transport. No remote publication.
+- OpenAI/Anthropic live calls require respective credentials; both controlled adapters are tested. Live Gemini generation and judging passed in a small synthetic evaluation. Configured free-tier prices are estimates, not billing verification.
+- External TLS termination, public application deployment, penetration testing and an operational disaster recovery environment are outside the local verification. The production-mode simulation used an HTTPS-origin setting with local HTTP transport.
 - In-flight/replayed external calls can incur provider charges even when records remain idempotent. Request budgets reserve attempts; monetary budgets are based on recorded usage, not pre-authorized spending.
 - Imports resume by reparsing persisted content; progress is record counts with a precomputed total when parsing succeeds. Source data is held temporarily in the job row, not logs.
 - Provider credentials remain global server-operator configuration, shared across authorized local users. Full enterprise secrets isolation, distributed per-user quotas and retention controls require deployment-specific configuration.

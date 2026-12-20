@@ -15,6 +15,8 @@ With the fixture already seeded the browser suite covers all 11 sections, dark a
 
 Backend integration tests exercise real PostgreSQL/Redis and controlled provider HTTP calls. Live Gemini generation and judging were performed separately with user-supplied credentials. OpenAI/Anthropic are controlled-response tests only.
 
+On the publication build, 32 backend tests passed at 87% statement coverage. The SDK and frontend unit suites each contain one test. The browser suite contains four workflows. The backend build emitted a Starlette TestClient deprecation warning.
+
 ## Latest measured local performance
 Windows 11 host with Linux Docker containers; fixture responses, persisted results, polling included.
 

@@ -8,7 +8,7 @@ All metrics are version 1.0; unavailable evidence produces null and is omitted f
 | Token F1 | Twice the multiset intersection count divided by total token counts; both empty = 1 |
 | JSON schema | 1 if parsed output satisfies Draft 2020-12 schema, 0 for invalid output |
 | Recall@K | Relevant unique IDs in first K / number of expected relevant IDs |
-| MRR | Inverse rank of the first relevant document, 0 if none |
+| Reciprocal rank (registry ID `mrr`) | Inverse position of the first relevant document, 0 when retrieval was performed and no relevant document was found. The mean across evaluated cases is MRR |
 | Citation precision | Unique valid cited IDs / unique cited IDs; no citations = unavailable |
 | Citation recall | Expected citations found / expected citation IDs |
 | Tool accuracy | One-to-one matching of names and applicable arguments / max(expected, observed); both empty = 1 |

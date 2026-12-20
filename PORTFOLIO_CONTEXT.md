@@ -35,7 +35,7 @@ Three interview-ready engineering stories are making results durable across queu
 ## Assets and presentation
 
 - Screenshots: `docs/overview.png`, `docs/regressions.png`, `docs/rag-evidence.png`, `docs/agent-trace.png`, `docs/mobile-dark.png`, `docs/gemini-live.png`.
-- GitHub: publication pending. Live deployment: none recorded.
+- GitHub source: [anuraag45/evalforge](https://github.com/anuraag45/evalforge). No hosted application is recorded.
 - Five-minute demo: show the offline 90% and 60% fixture runs, import an immutable dataset version, inspect paired case evidence, export PASS/FAIL gate reports, and show a trace and the separately recorded Gemini evidence. [Walkthrough](docs/INTERVIEW_GUIDE.md)
 - Case study structure: problem → immutable experiment design → failure recovery and missing-data semantics → screenshots → measured local results → limits.
 - Resume bullet: Built an LLM evaluation platform with FastAPI, Next.js, PostgreSQL and Celery, including versioned experiments, per-case evidence, and automated regression gates.
