@@ -32,6 +32,8 @@ def generate(settings, system, prompt, case, structured=False):
     started = time.perf_counter()
     kind, model = settings["kind"], settings["model"]
     if kind == "fixture":
+        if model not in ("fixture-precise", "fixture-economy"):
+            raise ProviderError("Unknown fixture model")
         n = sum(ord(c) for c in case["id"])
         rate = 9 if model == "fixture-precise" else 6
         correct = n % 10 < rate
@@ -184,6 +186,11 @@ def generate(settings, system, prompt, case, structured=False):
                     raise ProviderError("Gemini returned no usable candidate") from None
         except (KeyError, IndexError, TypeError, ValueError, AttributeError):
             raise ProviderError("Provider returned malformed or unusable response") from None
+    if kind != "fixture":
+        if response.get("finish_reason") in ("length", "max_tokens", "MAX_TOKENS", "content_filter", "SAFETY"):
+            raise ProviderError("Provider returned incomplete output")
+        if not response.get("content") and not response.get("tool_calls"):
+            raise ProviderError("Provider returned empty output")
     response.update(model=model, provider=kind, latency_ms=(time.perf_counter() - started) * 1000)
     a, b = response.get("input_tokens"), response.get("output_tokens")
     if not isinstance(response.get("content"), str):

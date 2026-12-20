@@ -1,6 +1,10 @@
+## Offline verification update
+
+On the local review branch the API suite passed 42 tests against disposable PostgreSQL and Redis 7. Added controlled failures for missing credentials, HTTP 400/429/503, connection errors, timeout, malformed JSON, empty output and truncation. One SDK mock test passed separately. The offline demo reproduced a one-in-three mismatch and a failed quality gate. The historical throughput and live samples below were not rerun.
+
 # EvalForge final hardening status — 2026-12-20
 
-The existing FastAPI/PostgreSQL/Celery/Redis/Next.js architecture remains in place. Local development stack is running. The deployment verification is local. There is no hosted application or package registry release.
+The existing FastAPI/PostgreSQL/Celery/Redis/Next.js architecture remains in place. The development stack was exercised locally. The deployment verification is local. There is no hosted application or package registry release.
 
 ## Completed
 - Gemini Flash-Lite adapter: actual real worker-backed generation and rubric scoring on two synthetic evaluation cases. Mean exact match and rubric 1.0, mean generation latency 905.9 ms, P95 925.1 ms, 87 generation tokens. Configured price zero; billing not independently verified. Separate six-case live calibration matched six human labels. See docs/gemini-live-run.json and docs/gemini-calibration.json.

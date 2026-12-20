@@ -1,6 +1,6 @@
 import httpx
 import pytest
-from evalforge_api.providers import generate, judge
+from evalforge_api.providers import generate, judge, ProviderError
 from evalforge_api.schemas import ProviderInput
 
 
@@ -60,3 +60,35 @@ def test_fixture_and_unavailable_judge():
     assert result["simulated"] is True
     assert result["latency_ms"] >= 0
     assert judge("groundedness", {"input": "q"}, result, settings)[0] is None
+
+
+@pytest.mark.parametrize("failure", ["missing", 400, 429, 503, "timeout", "offline", "json", "empty", "partial"])
+def test_failure_never_scores_as_completion(monkeypatch, failure):
+    settings = ProviderInput(name="test", kind="openai", model="unknown", retries=1).model_dump()
+    monkeypatch.delenv("OPENAI_API_KEY_FILE", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "" if failure == "missing" else "test")
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    calls = []
+
+    def post(url, **kwargs):
+        calls.append(url)
+        if failure == "timeout":
+            raise httpx.ReadTimeout("timeout")
+        if failure == "offline":
+            raise httpx.ConnectError("offline")
+        request = httpx.Request("POST", url)
+        if failure == "json":
+            return httpx.Response(200, content=b"{", request=request)
+        choice = {"message": {"content": "part" if failure == "partial" else ""}, "finish_reason": "length" if failure == "partial" else "stop"}
+        return httpx.Response(failure if isinstance(failure, int) else 200, json={"choices": [choice]}, request=request)
+
+    monkeypatch.setattr(httpx, "post", post)
+    with pytest.raises(ProviderError):
+        generate(settings, "", "question", {"id": "example"})
+    assert len(calls) == (0 if failure == "missing" else 2 if failure in (429, 503, "timeout", "offline") else 1)
+
+
+
+def test_unknown_fixture_never_defaults_to_economy():
+    with pytest.raises(ProviderError, match="Unknown fixture"):
+        generate({"kind": "fixture", "model": "typo"}, "", "", {"id": "case"})

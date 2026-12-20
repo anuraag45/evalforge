@@ -1,5 +1,8 @@
 # EvalForge
 
+Run `python -m pip install -r apps/api/requirements.txt` in a Python 3.12+ virtual environment, then `python apps/api/offline_demo.py`. Three constructed answers exercise the real exact-match scorer. Inspect the Lima mismatch and the expected failing five-point regression gate. This example needs no database, API key or model. The separate distributed fixture provider deliberately selects hits by case ID. Its throughput, estimated tokens and simulated costs cannot predict live model performance.
+
+
 EvalForge is a developer-first workspace for LLM evaluation, RAG benchmarking, AI-agent tracing, and automated regression gates. It runs locally with a deterministic fixture provider and supports live Gemini, OpenAI, and Anthropic adapters.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
