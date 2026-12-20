@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   integration:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,7 +25,14 @@ jobs:
       - run: pip install pip-audit==2.10.1 && pip-audit -r apps/api/requirements.txt --no-deps --disable-pip
       - run: docker compose exec -T api alembic check
       - run: ruff check apps/api packages/sdk-python
-      - run: npm ci && npx playwright install --with-deps chromium && npm run typecheck && npm run lint && npm run test && npm run build && npm run e2e
+      - name: Install frontend and browser dependencies
+        run: npm ci && npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Check and build frontend
+        run: npm run typecheck && npm run lint && npm run test && npm run build
+        working-directory: apps/web
+      - name: Run browser workflows
+        run: npm run e2e
         working-directory: apps/web
       - run: npm audit --audit-level=high
         working-directory: apps/web
