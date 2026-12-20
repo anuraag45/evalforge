@@ -92,13 +92,15 @@ def score(metric, case, response, k=5):
             "normalized_exact_match": lambda: float(normalize(ref) == normalize(output)),
             "token_f1": lambda: f1(ref, output),
         }[metric]()
-    elif metric == "json_schema" and case.get("json_schema") is not None:
+    elif metric == "json_schema" and case.get("json_schema") is not None and isinstance(output, str):
         try:
             validator = Draft202012Validator(case["json_schema"])
             errors = list(validator.iter_errors(json.loads(output)))
             value, evidence = float(not errors), {"errors": [e.message[:200] for e in errors[:5]]}
-        except (ValueError, TypeError, SchemaError):
-            value, evidence = 0.0, {"reason": "invalid JSON or schema"}
+        except SchemaError:
+            value, evidence = None, {"reason": "invalid schema"}
+        except (ValueError, TypeError):
+            value, evidence = 0.0, {"reason": "invalid JSON"}
     elif metric in ("recall_at_k", "mrr") and expected and retrieved is not None:
         relevant = set(expected)
         value = (
@@ -134,7 +136,7 @@ def score(metric, case, response, k=5):
 
 
 def aggregate(values):
-    values = sorted(v for v in values if v is not None)
+    values = sorted(v for v in values if v is not None and math.isfinite(v))
     if not values:
         return {"count": 0, "mean": None, "median": None, "p95": None, "sum": None, "distribution": []}
     return {

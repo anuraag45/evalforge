@@ -22,7 +22,11 @@ with httpx.Client(base_url="http://localhost:18090/api/v1", timeout=30) as c:
     response.raise_for_status()
     c.headers["Authorization"] = "Bearer " + response.json()["token"]
     wid = c.get("/workspaces").json()["items"][0]["id"]
-    pid = c.get(f"/workspaces/{wid}/projects").json()["items"][0]["id"]
+    pid = next(
+        p["id"]
+        for p in c.get(f"/workspaces/{wid}/projects").json()["items"]
+        if p["name"] == "Evaluation lab"
+    )
     prefix = f"/projects/{pid}"
     key = c.post(prefix + "/api-keys", json={"name": "temporary-cli-example"})
     key.raise_for_status()

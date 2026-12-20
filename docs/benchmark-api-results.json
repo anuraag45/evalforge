@@ -4,33 +4,59 @@
     {
       "cases": 100,
       "concurrency": 1,
-      "import_seconds": 0.028729899999234476,
-      "execution_seconds": 1.4095233000007283,
-      "cases_per_second": 70.94597159191929,
-      "run_summary_seconds": 0.01133290000143461,
-      "self_comparison_seconds": 0.0473760000004404,
-      "average_trace_ingestion_seconds": 0.012235409999993863
+      "import_seconds": 0.12398350000148639,
+      "execution_seconds": 1.7029050000001007,
+      "cases_per_second": 58.72318185688226,
+      "run_summary_seconds": 0.017076400000405556,
+      "api_summary_ms_percentiles": {
+        "p50": 17.076400000405556,
+        "p95": 34.996899999896414,
+        "p99": 78.63889999862295
+      },
+      "self_comparison_seconds": 0.06841170000006969,
+      "average_trace_ingestion_seconds": 0.011335180000060063
     },
     {
       "cases": 100,
       "concurrency": 4,
-      "import_seconds": 0.01691919999939273,
-      "execution_seconds": 0.8384459999997489,
-      "cases_per_second": 119.26826533853098,
-      "run_summary_seconds": 0.017684699998426368,
-      "self_comparison_seconds": 0.06142030000046361,
-      "average_trace_ingestion_seconds": 0.009242599999925005
+      "import_seconds": 0.02936749999935273,
+      "execution_seconds": 0.870299399999567,
+      "cases_per_second": 114.90298625972827,
+      "run_summary_seconds": 0.02046394999979384,
+      "api_summary_ms_percentiles": {
+        "p50": 20.46394999979384,
+        "p95": 23.88280000013765,
+        "p99": 73.19140000072366
+      },
+      "self_comparison_seconds": 0.08395019999989017,
+      "average_trace_ingestion_seconds": 0.011830799999916052
     },
     {
       "cases": 1000,
       "concurrency": 4,
-      "import_seconds": 0.15029409999988275,
-      "execution_seconds": 7.782212900001468,
-      "cases_per_second": 128.49815506843964,
-      "run_summary_seconds": 0.10574269999960961,
-      "self_comparison_seconds": 0.562417799999821,
-      "average_trace_ingestion_seconds": 0.010380729999997129
+      "import_seconds": 0.19071310000072117,
+      "execution_seconds": 10.99779689999923,
+      "cases_per_second": 90.9273019944631,
+      "run_summary_seconds": 0.136728450001101,
+      "api_summary_ms_percentiles": {
+        "p50": 136.728450001101,
+        "p95": 152.35930000017106,
+        "p99": 156.38160000162316
+      },
+      "self_comparison_seconds": 0.7825889000014286,
+      "average_trace_ingestion_seconds": 0.013405320000128996
     }
   ],
+  "parallel_runs": {
+    "runs": 2,
+    "cases": 2000,
+    "seconds": 13.563114499998846,
+    "cases_per_second": 147.45875661524278
+  },
+  "database_group_by": {
+    "execution_ms": 0.648,
+    "planning_ms": 0.568,
+    "client_ms": 4.590799999277806
+  },
   "limitations": "Local fixture with synthetic inputs, API polling included; no paid provider requests."
 }

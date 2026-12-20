@@ -5,7 +5,8 @@ from argon2 import PasswordHasher
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import select
-from .db import Session, Credential, Membership, Project, now
+from .db import Session, Credential, Membership, Project, User, now
+from .configuration import reserved_demo_email
 
 passwords = PasswordHasher()
 bearer = HTTPBearer(auto_error=False)
@@ -41,6 +42,9 @@ def authenticate(credentials: HTTPAuthorizationCredentials | None = Depends(bear
         select(Credential).where(Credential.digest == digest(credentials.credentials), Credential.revoked == False)
     )
     if not key or (key.expires_at and key.expires_at < now()):
+        raise HTTPException(401, "Invalid or expired credential")
+    user = db.get(User, key.user_id)
+    if not user or reserved_demo_email(user.email):
         raise HTTPException(401, "Invalid or expired credential")
     return key
 

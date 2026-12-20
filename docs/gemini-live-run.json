@@ -1,0 +1,178 @@
+{
+  "project_id": "c4f0767a-caba-4644-9b0b-ce6865060b80",
+  "run_id": "e9123d01-9ce9-4d82-8a12-167a0119b819",
+  "status": "COMPLETED",
+  "progress": {
+    "success": 2,
+    "failed": 0,
+    "pending": 0,
+    "skipped": 0
+  },
+  "metrics": {
+    "exact_match": {
+      "count": 2,
+      "mean": 1.0,
+      "median": 1.0,
+      "p95": 1.0,
+      "sum": 2.0,
+      "distribution": [
+        1.0,
+        1.0
+      ]
+    },
+    "latency_ms": {
+      "count": 2,
+      "mean": 905.874789000336,
+      "median": 905.874789000336,
+      "p95": 925.0797849999799,
+      "sum": 1811.749578000672,
+      "distribution": [
+        886.6697930006922,
+        925.0797849999799
+      ]
+    },
+    "tokens": {
+      "count": 2,
+      "mean": 43.5,
+      "median": 43.5,
+      "p95": 44.0,
+      "sum": 87.0,
+      "distribution": [
+        43.0,
+        44.0
+      ]
+    },
+    "cost": {
+      "count": 2,
+      "mean": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "sum": 0.0,
+      "distribution": [
+        0.0,
+        0.0
+      ]
+    },
+    "rubric:dff12f7f-3594-4ee3-83dc-055d221d61ea": {
+      "count": 2,
+      "mean": 1.0,
+      "median": 1.0,
+      "p95": 1.0,
+      "sum": 2.0,
+      "distribution": [
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "cases": [
+    {
+      "case": "return",
+      "status": "SUCCESS",
+      "response": {
+        "content": "30",
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "finish_reason": "STOP",
+        "tool_calls": [],
+        "model": "gemini-3.5-flash-lite",
+        "provider": "gemini",
+        "latency_ms": 886.6697930006922,
+        "tokens": 44,
+        "cost": 0.0,
+        "total_evaluation_cost": 0.0
+      },
+      "metrics": {
+        "exact_match": {
+          "score": 1.0,
+          "version": "1.0",
+          "evidence": {}
+        },
+        "latency_ms": {
+          "score": 886.6697930006922,
+          "version": "1.0",
+          "evidence": {}
+        },
+        "tokens": {
+          "score": 44.0,
+          "version": "1.0",
+          "evidence": {}
+        },
+        "cost": {
+          "score": 0.0,
+          "version": "1.0",
+          "evidence": {}
+        },
+        "rubric:dff12f7f-3594-4ee3-83dc-055d221d61ea": {
+          "score": 1.0,
+          "version": "1.0",
+          "evidence": {
+            "score": 1.0,
+            "evidence": "Returns accepted within 30 days.",
+            "explanation": "The candidate correctly provided '30', which matches the reference and the provided context.",
+            "cost": 0.0,
+            "judge_model": "gemini-3.5-flash-lite",
+            "rubric_version": "1",
+            "rubric_id": "dff12f7f-3594-4ee3-83dc-055d221d61ea",
+            "prompt_version": "1.0"
+          }
+        }
+      },
+      "error": null
+    },
+    {
+      "case": "warranty",
+      "status": "SUCCESS",
+      "response": {
+        "content": "12",
+        "input_tokens": 41,
+        "output_tokens": 2,
+        "finish_reason": "STOP",
+        "tool_calls": [],
+        "model": "gemini-3.5-flash-lite",
+        "provider": "gemini",
+        "latency_ms": 925.0797849999799,
+        "tokens": 43,
+        "cost": 0.0,
+        "total_evaluation_cost": 0.0
+      },
+      "metrics": {
+        "exact_match": {
+          "score": 1.0,
+          "version": "1.0",
+          "evidence": {}
+        },
+        "latency_ms": {
+          "score": 925.0797849999799,
+          "version": "1.0",
+          "evidence": {}
+        },
+        "tokens": {
+          "score": 43.0,
+          "version": "1.0",
+          "evidence": {}
+        },
+        "cost": {
+          "score": 0.0,
+          "version": "1.0",
+          "evidence": {}
+        },
+        "rubric:dff12f7f-3594-4ee3-83dc-055d221d61ea": {
+          "score": 1.0,
+          "version": "1.0",
+          "evidence": {
+            "score": 1.0,
+            "evidence": "Warranty lasts 12 months.",
+            "explanation": "The candidate correctly extracted the number 12, which matches the reference and the context stating the warranty lasts 12 months.",
+            "cost": 0.0,
+            "judge_model": "gemini-3.5-flash-lite",
+            "rubric_version": "1",
+            "rubric_id": "dff12f7f-3594-4ee3-83dc-055d221d61ea",
+            "prompt_version": "1.0"
+          }
+        }
+      },
+      "error": null
+    }
+  ]
+}

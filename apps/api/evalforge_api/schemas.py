@@ -83,7 +83,7 @@ class DatasetCases(Strict):
 
 
 class ProviderInput(Name):
-    kind: Literal["fixture", "openai", "anthropic"]
+    kind: Literal["fixture", "openai", "anthropic", "gemini"]
     model: str = Field(min_length=1, max_length=120)
     temperature: float = Field(default=0, ge=0, le=2)
     max_tokens: int = Field(default=512, ge=1, le=8192)
@@ -108,6 +108,8 @@ class RunInput(Name):
     max_cost: float | None = Field(default=None, gt=0)
     concurrency: int = Field(default=1, ge=1, le=16)
     k: int = Field(default=5, ge=1, le=100)
+    judge_provider_id: str | None = None
+    rubric_version_ids: list[str] = Field(default_factory=list, max_length=10)
 
 
 class Notes(Strict):
@@ -177,3 +179,8 @@ class TraceInput(Name):
     kind: Literal["agent", "rag"]
     data: dict[str, Any] = {}
     spans: list[SpanInput] = Field(default=[], max_length=1000)
+
+
+class RubricInput(Name):
+    criteria: str = Field(min_length=10, max_length=4000)
+    scoring_guidance: str = Field(min_length=10, max_length=4000)

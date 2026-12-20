@@ -1,0 +1,23 @@
+# Local/private deployment baseline. Terminate TLS at the operator's reverse proxy.
+services:
+  db:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong URL-safe password}
+  redis:
+    ports: !reset []
+  api:
+    ports: !reset []
+    environment:
+      EVALFORGE_ENV: production
+      EVALFORGE_ALLOW_REGISTRATION: ${EVALFORGE_ALLOW_REGISTRATION:-false}
+      EVALFORGE_LIVE_REQUEST_LIMIT: ${EVALFORGE_LIVE_REQUEST_LIMIT:-200}
+      WEB_ORIGIN: ${WEB_ORIGIN:?Set HTTPS public origin}
+  worker:
+    environment:
+      EVALFORGE_ENV: production
+      EVALFORGE_ALLOW_REGISTRATION: ${EVALFORGE_ALLOW_REGISTRATION:-false}
+      EVALFORGE_LIVE_REQUEST_LIMIT: ${EVALFORGE_LIVE_REQUEST_LIMIT:-200}
+      WEB_ORIGIN: ${WEB_ORIGIN:?Set HTTPS public origin}
+  web:
+    ports: !override ["127.0.0.1:${WEB_PORT:-13000}:3000"]

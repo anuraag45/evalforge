@@ -1,47 +1,23 @@
-# EvalForge delivery status
+# EvalForge final hardening status — 2026-12-20
 
-## Verified local product
-- Docker images and all five Compose services build and start. API/worker/database/queue health checked.
-- Both Alembic migrations applied to a fresh test database, downgraded and re-applied; alembic check reports no pending operations.
-- Backend: 28 tests passed in the container, 87% statement coverage. Metrics 100%, security 94%, worker 85%, API 81%. One upstream TestClient deprecation warning.
-- SDK: editable package installed, 1 unit test passed; real fixture dataset list and result export exercised with a scoped API key.
-- CLI: real PASS returned exit 0; FAIL returned exit 1. The temporary verification key was revoked.
-- Frontend: production build, Docker image, TypeScript strict compilation, lint and Vitest pass. Browser demo smoke and independent authenticated browser workflow pass. A six-step experiment wizard supports launching multiple separate model runs.
-- npm audit and pip-audit on pinned dependency sets show zero known vulnerabilities at time of verification. These scans are not penetration testing.
-- Real offline demo imported 80 synthetic support cases per model; 160 case results persisted and scored. Precision fixture achieved 0.90 exact match, economy fixture 0.60. Regression report PASS and FAIL, both verified again via CLI.
-- Benchmarks measured deterministic scoring and real API/worker execution. See docs/benchmark-results.json and docs/benchmark-api-results.json.
+The existing FastAPI/PostgreSQL/Celery/Redis/Next.js architecture remains in place. Local development stack is running. No external deployment, push or registry publish was performed.
 
-## Final acceptance audit
-| Requirement | State |
-|---|---|
-| Fresh local installation, Compose images, infrastructure, migrations | Verified |
-| Backend and frontend startup/build | Verified |
-| Auth, hashed keys, workspace isolation | Verified |
-| Dataset CSV/JSONL import, versions, manual edits and export | Verified backend, core import browser-tested |
-| Prompt versions, preview, diff, approval | Verified backend |
-| Provider abstractions | Fixture verified; OpenAI/Anthropic adapters tested with controlled HTTP responses |
-| Real paid-provider inference and rubric calibration | Implemented, unverified without provider credentials |
-| Deterministic metric formulas, persisted jobs, concurrency, progress | Verified |
-| Cancellation, duplicate delivery, retry, request-budget behavior | Verified with actual task and PostgreSQL; crash/restart scenario not fault-injected |
-| Immutable configuration and version snapshots | Verified |
-| Comparison, RAG and agent tracing, regressions | Verified backend, comparison and regression browser-tested |
-| SDK, CLI, result export | Verified |
-| Core end-to-end browser workflow | Verified |
-| Security-related tests, dependency scanning | Verified at baseline level |
-| Benchmarks and actual screenshots | Verified |
-| Documentation and machine-readable API contract | Present and aligned with implemented endpoints |
-| No credentials committed or remote publication | Verified locally; demo-only public passwords are documented |
-| Complete every advanced UX/enterprise acceptance item | Partial; see limitations below |
+## Completed
+- Gemini Flash-Lite adapter: actual real worker-backed generation and rubric scoring on two synthetic evaluation cases. Mean exact match and rubric 1.0, mean generation latency 905.9 ms, P95 925.1 ms, 87 generation tokens. Configured price zero; billing not independently verified. Separate six-case live calibration matched six human labels. See docs/gemini-live-run.json and docs/gemini-calibration.json.
+- Added immutable project-scoped rubric versions, separate judge-provider selection, structured validation and frozen rubric snapshots. Added Gemini to model setup and the experiment wizard.
+- Added durable async CSV/JSONL import jobs, incremental persisted counts, terminal validation errors, atomic publication, recovery and import history. Older synchronous API remains compatible.
+- Hardened run cancellation/budget execution to mark unexecuted work SKIPPED, prevent old tasks overwriting already terminal result rows, classify upstream errors and keep unavailable data null.
+- Added production configuration validation, demo account/password rejection, default registration closure, authenticated write quotas, actual ASGI body-size limit, sanitized validation errors, fixed provider hosts and optional read-only provider secret files. PostgreSQL, Redis, API, worker and web health checks are defined.
+- Added browser accessibility fixes, responsive navigation and themes, modal keyboard Escape and focus retention, long-text wrapping and display improvements.
+- Updated generated API contract, documentation, acceptance matrix, 30-question interview guide and screenshots.
 
-## Known remaining limitations
-- Live model adapters and judge calibration require credentials. LLM judge prompts use versioned predefined rubrics, with a labeled calibration script; configurable arbitrary rubric management is not yet built.
-- Dataset imports are bounded and atomic, with case counts and validation errors. They use synchronous requests and lack incremental import progress.
-- Comparison provides paired differences, aggregated metrics, quality bars and score distributions. No significance claims are made; formal statistical tests and advanced cost scatter charts remain outside current implementation.
-- Trace explorer presents expandable execution trees with timestamp-offset duration bars. Advanced span filtering and arbitrary raw tool response storage remain limited.
-- Retry starts a fresh run with the same immutable configuration. It does not selectively resume only failed cases.
-- Request budgets reserve potential retries; money-budget runs check accumulated cost between cases and stop on unknown cost. In-flight requests and external retry attempts can incur cost above the limit.
-- Recovery sweep and late acknowledgment are implemented, but deliberate process-crash and Redis-loss fault-injection tests remain pending.
-- Server-side collections use fixed default page sizes in several list endpoints. Case/result pagination is available; large-result comparison exports are buffered.
-- Production hardening (TLS, quotas, retention, backups, monitoring, threat testing) and hosted CI execution are unverified. The stack is a locally demonstrated engineering application.
+## Measured verification
+- Worker kill/restart, Redis interruption, PostgreSQL interruption, duplicate delivery and graceful stop all verified against real Docker services with 450 unique case results in each scenario. Cancellation had 13 success and 437 skipped; budget limit had 10 success and 440 skipped. Controlled HTTP tests verified timeout, 429 retry, malformed responses and unavailable metrics.
+- Clean isolated production-mode startup, database migrations, default demo denial, pg_dump/pg_restore, persistent volume and service restarts verified. See docs/deployment-validation.json. Actual external TLS is unverified.
+- Latest fixture benchmark: 1,000 cases at concurrency four in 10.998s (90.9 cases/s); two concurrent 1,000-case runs at 147.5 cases/s. Summary API P95 152.4ms (20 samples). PostgreSQL grouped status query 0.648ms execution. Async import 1,000 cases accepted in 25ms/published in 284ms. See docs/TESTING.md.
+- Final suite: 32 backend tests passed with 87% statement coverage, one SDK test and one frontend unit test passed, and all four Playwright scenarios passed together. Production images built, strict typecheck and lint passed, and all five services reported healthy. Python and npm dependency scans reported no known vulnerabilities. Starlette emitted one TestClient deprecation warning.
 
-No remote repository or package registry publication was performed. Local stack remains running.
+## External and remaining limits
+OpenAI/Anthropic live credentials are absent; controlled tests pass but their live inference remains unverified. Gemini is tested with the supplied user credential and limited synthetic requests. User key is injected only at runtime and excluded from the repository. The calibration set is tiny and cannot prove judge reliability or injection immunity.
+
+External TLS, hosted CI, external deployment/security testing, enterprise per-project secret isolation, persistent quotas, full retention and large-scale load testing are not verified. Provider calls can repeat on worker recovery and incur costs; monetary limits stop after recorded usage, allowing in-flight costs. Browser sessions are bearer tokens in sessionStorage. Several collections still have bounded fixed-size listing; comparison is buffered. All scoped core workflows are operational. See docs/ACCEPTANCE.md for the detailed audit and docs/DEPLOYMENT.md for configuration.

@@ -1,0 +1,12 @@
+{
+  "cases": 1000,
+  "accept_seconds": 0.024979799998618546,
+  "publish_seconds": 0.28355269999883603,
+  "observed_progress_counts": [
+    300,
+    1000,
+    1000,
+    1000
+  ],
+  "final_status": "COMPLETED"
+}

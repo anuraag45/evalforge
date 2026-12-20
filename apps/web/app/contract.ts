@@ -265,6 +265,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{pid}/datasets/{id}/import-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Import History */
+        get: operations["import_history_api_v1_projects__pid__datasets__id__import_jobs_get"];
+        put?: never;
+        /** Create Import Job */
+        post: operations["create_import_job_api_v1_projects__pid__datasets__id__import_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{pid}/import-jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Import Status */
+        get: operations["import_status_api_v1_projects__pid__import_jobs__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{pid}/rubrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rubrics */
+        get: operations["rubrics_api_v1_projects__pid__rubrics_get"];
+        put?: never;
+        /** Create Rubric */
+        post: operations["create_rubric_api_v1_projects__pid__rubrics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{pid}/versions/{id}/stats": {
         parameters: {
             query?: never;
@@ -792,7 +845,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "PENDING" | "SUCCESS" | "ERROR";
+            status: "PENDING" | "SUCCESS" | "ERROR" | "SKIPPED";
             /** Attempts */
             attempts: number;
             /** Response */
@@ -958,6 +1011,11 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ImportHistory */
+        ImportHistory: {
+            /** Items */
+            items: components["schemas"]["ImportJobView"][];
+        };
         /** ImportInput */
         ImportInput: {
             /**
@@ -967,6 +1025,42 @@ export interface components {
             format: "jsonl" | "csv";
             /** Content */
             content: string;
+        };
+        /** ImportJobView */
+        ImportJobView: {
+            /** Id */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Project Id */
+            project_id: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "jsonl" | "csv";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+            /** Processed */
+            processed: number;
+            /** Total */
+            total: number | null;
+            /** Version Id */
+            version_id: string | null;
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /** Login */
         Login: {
@@ -1109,6 +1203,17 @@ export interface components {
             /** Limit */
             limit: number;
         };
+        /** Page[RubricVersionView] */
+        Page_RubricVersionView_: {
+            /** Items */
+            items: components["schemas"]["RubricVersionView"][];
+            /** Total */
+            total: number;
+            /** Offset */
+            offset: number;
+            /** Limit */
+            limit: number;
+        };
         /** Page[RunView] */
         Page_RunView_: {
             /** Items */
@@ -1185,6 +1290,11 @@ export interface components {
             failed: number;
             /** Pending */
             pending: number;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
         };
         /** ProjectView */
         ProjectView: {
@@ -1240,7 +1350,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "fixture" | "openai" | "anthropic";
+            kind: "fixture" | "openai" | "anthropic" | "gemini";
             /** Model */
             model: string;
             /**
@@ -1279,6 +1389,37 @@ export interface components {
              */
             output_price: number;
         };
+        /** RubricInput */
+        RubricInput: {
+            /** Name */
+            name: string;
+            /** Criteria */
+            criteria: string;
+            /** Scoring Guidance */
+            scoring_guidance: string;
+        };
+        /** RubricVersionView */
+        RubricVersionView: {
+            /** Id */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Name */
+            name: string;
+            /** Project Id */
+            project_id: string;
+            /** Number */
+            number: number;
+            /** Criteria */
+            criteria: string;
+            /** Scoring Guidance */
+            scoring_guidance: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** RunInput */
         RunInput: {
             /** Name */
@@ -1308,6 +1449,10 @@ export interface components {
              * @default 5
              */
             k: number;
+            /** Judge Provider Id */
+            judge_provider_id?: string | null;
+            /** Rubric Version Ids */
+            rubric_version_ids?: string[];
         };
         /** RunView */
         RunView: {
@@ -2124,6 +2269,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetVersionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_history_api_v1_projects__pid__datasets__id__import_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_import_job_api_v1_projects__pid__datasets__id__import_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_status_api_v1_projects__pid__import_jobs__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rubrics_api_v1_projects__pid__rubrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RubricVersionView_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rubric_api_v1_projects__pid__rubrics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RubricInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricVersionView"];
                 };
             };
             /** @description Validation Error */

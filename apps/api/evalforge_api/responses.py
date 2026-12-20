@@ -65,6 +65,7 @@ class Progress(BaseModel):
     success: int
     failed: int
     pending: int
+    skipped: int = 0
 
 
 class ExperimentConfigView(ScopedView):
@@ -91,7 +92,7 @@ class RunView(ScopedView):
 class CaseResultView(EntityView):
     run_id: str
     case_id: str
-    status: Literal["PENDING", "SUCCESS", "ERROR"]
+    status: Literal["PENDING", "SUCCESS", "ERROR", "SKIPPED"]
     attempts: int
     response: dict | None
     error: str | None
@@ -133,3 +134,25 @@ class Page(BaseModel, Generic[T]):
     total: int
     offset: int
     limit: int
+
+
+class RubricVersionView(ScopedView):
+    number: int
+    criteria: str
+    scoring_guidance: str
+
+
+class ImportJobView(EntityView):
+    project_id: str
+    dataset_id: str
+    format: Literal["jsonl", "csv"]
+    status: Literal["QUEUED", "RUNNING", "COMPLETED", "FAILED"]
+    processed: int
+    total: int | None
+    version_id: str | None
+    error: str | None
+    finished_at: datetime | None
+
+
+class ImportHistory(BaseModel):
+    items: list[ImportJobView]

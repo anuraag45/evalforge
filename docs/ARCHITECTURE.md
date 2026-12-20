@@ -71,6 +71,9 @@ erDiagram
  WORKSPACES ||--o{ AUDIT_EVENTS : records
 ```
 
-Provider settings and pricing are copied into experiment configurations; immutable dataset and prompt IDs reconstruct the versions. Metrics define stable identifiers and a version, with null for unavailable evidence. Results include actual provider output, duration, usage and evidence. Judge outputs require a configured live model and structured validation. API aggregation and comparison remain authoritative.
+Provider settings and pricing are copied into experiment configurations; immutable dataset and prompt IDs reconstruct the versions. Rubric version content and separate judge provider settings are copied into the configuration. Metrics define stable identifiers and a version, with null for unavailable evidence. Results include actual provider output, duration, usage and evidence. Judge outputs require a configured live model and structured validation. API aggregation and comparison remain authoritative.
 
 For scale, move pagination and aggregation fully into SQL, split large jobs into per-case queue tasks, add durable external-call reservations, introduce scoped concurrency across projects and a more robust ingestion pipeline.
+
+## Import jobs and customizable rubrics
+Persist import source and bounded job state in PostgreSQL, schedule with Celery, validate each record, commit progress every 50 cases, clear source on terminal state. A separate advisory lock per import protects duplicate delivery. The final database transaction creates the immutable version, publishes cases and sets terminal status. Recovery sweep also schedules queued/running imports. Rubric versions are project scoped and numbered under a project lock. A custom score is keyed by the immutable rubric ID, with a score in the 0–1 range and structured evidence.

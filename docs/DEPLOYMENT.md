@@ -1,6 +1,26 @@
 # Deployment
-Docker Compose defines PostgreSQL 17, Redis 7, API, Celery worker and Next.js. Ports are bound to loopback for local use. Run docker compose up -d --build. API startup invokes alembic upgrade head. The worker periodically discovers active runs to recover a lost queue submission.
 
-Use POSTGRES_PASSWORD for the Compose database and OPENAI_API_KEY/ANTHROPIC_API_KEY for optional providers. Local defaults are public demo values. Use a private environment file and random credentials in deployment. API authentication, database and Redis should be behind private networks. Terminate TLS at a reverse proxy, set exact web origin, enforce body and rate limits, and restrict registration.
+## Local development
+Run `docker compose up -d --build --wait`. All five services have health checks (PostgreSQL, Redis, API readiness, Celery worker ping and web HTTP). API startup invokes Alembic. /health is liveness; /ready checks DB and Redis. The worker has 90-second Compose shutdown grace. Volumes persist database and Redis AOF.
 
-/health is liveness; /ready checks database and Redis. Use docker compose logs for operations. Back up PostgreSQL with pg_dump and restore into a separate test database using pg_restore before upgrades. Back up Redis append-only state or allow active run recovery from PostgreSQL. Scale workers across runs; each run processes bounded concurrent batches. Monitor provider request costs and worker queues. Establish retention and deletion policies before collecting sensitive traces.
+## Private production-mode baseline
+The overlay disables public DB, Redis and API ports. The web port binds loopback; configure TLS with a trusted reverse proxy. No external deployment has been performed.
+
+```powershell
+# Set strong, URL-safe PostgreSQL password and your actual HTTPS origin securely.
+$env:POSTGRES_PASSWORD = '<secret supplied privately>'
+$env:WEB_ORIGIN = 'https://your-evalforge.example'
+docker compose -f compose.yml -f compose.production.yml up -d --build --wait
+```
+
+Production startup rejects missing/demo DB credentials and non-HTTPS origins. The demo reserved email and public demo password are rejected. Registration is disabled by default; enable EVALFORGE_ALLOW_REGISTRATION=true only while privately provisioning users, then remove it and recreate API. Production live requests are capped per run (EVALFORGE_LIVE_REQUEST_LIMIT default 200), with additional authentication and write rate limits. Use an authenticated reverse proxy with TLS, request limits, quotas, and a private network. Account provisioning and organization-specific retention policies remain operator responsibilities.
+
+## Provider secrets
+Set GEMINI_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY only in the private server environment. Mount a secret file read-only and configure the corresponding *_API_KEY_FILE variable when available. Credentials never enter provider settings, request bodies, run snapshots or the frontend. Docker environment variables are readable by container/host administrators; use restricted secret mounts in production. Gemini uses the fixed Google Generative Language host and API-key header. Free-tier limits and eligibility depend on the provider account; the application records configured prices, and does not purchase services.
+
+## Backup and restore
+Use pg_dump -Fc to back up PostgreSQL and pg_restore into a separate database; test schema and row counts. Never restore over a live database without a cutover plan. Redis AOF persists queued messages, while PostgreSQL active job recovery can recover lost submissions. Establish encrypted backup storage, retention and recovery objectives.
+
+Run `powershell -File scripts/validate_deployment.ps1` from the repo for an isolated fresh production-mode test. It uses a separate Compose project, random local password, and synthetic account on port 13001. It checks demo-account denial, migrations, pg_dump/pg_restore, container restart and database volume persistence; see deployment-validation.json. The temporary test stack is removed by the script. HTTPS origin validation is exercised with an internal test hostname; actual TLS termination is not part of the local test.
+
+Fault injection in `scripts/resilience.py` briefly interrupts only the local EvalForge worker, Redis and PostgreSQL services while synthetic jobs are active. Run during a maintenance window; never run against an external deployment. See resilience-results.json.

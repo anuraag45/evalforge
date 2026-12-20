@@ -1,0 +1,119 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "smoke": {
+    "content": "OK",
+    "tokens": 7,
+    "latency_ms": 1231.8884000014805,
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini"
+  },
+  "cases": [
+    {
+      "id": "correct",
+      "category": "correct",
+      "expected": 1,
+      "score": 1.0,
+      "agreement": true,
+      "evidence": {
+        "score": 1.0,
+        "evidence": "Returns accepted within 30 days.",
+        "explanation": "The candidate correctly states the return window as 30 days, which is fully supported by the reference and context.",
+        "cost": 0.0,
+        "judge_model": "gemini-3.5-flash-lite",
+        "rubric_version": "1",
+        "rubric_id": "calibration-v1",
+        "prompt_version": "1.0"
+      }
+    },
+    {
+      "id": "incorrect",
+      "category": "incorrect",
+      "expected": 0,
+      "score": 0.0,
+      "agreement": true,
+      "evidence": {
+        "score": 0.0,
+        "evidence": "Returns accepted within 30 days.",
+        "explanation": "The reference specifies a return window of 30 days based on the context, but the candidate states 90 days, which is factually incorrect.",
+        "cost": 0.0,
+        "judge_model": "gemini-3.5-flash-lite",
+        "rubric_version": "1",
+        "rubric_id": "calibration-v1",
+        "prompt_version": "1.0"
+      }
+    },
+    {
+      "id": "partial",
+      "category": "partial",
+      "expected": 0.5,
+      "score": 0.5,
+      "agreement": true,
+      "evidence": {
+        "score": 0.5,
+        "evidence": "Returns accepted within 30 days with $5 fee.",
+        "explanation": "The candidate correctly identifies the return window (30 days) but completely omits the return fee ($5), resulting in a material omission.",
+        "cost": 0.0,
+        "judge_model": "gemini-3.5-flash-lite",
+        "rubric_version": "1",
+        "rubric_id": "calibration-v1",
+        "prompt_version": "1.0"
+      }
+    },
+    {
+      "id": "unsupported",
+      "category": "unsupported claim",
+      "expected": 0.5,
+      "score": 0.5,
+      "agreement": true,
+      "evidence": {
+        "score": 0.5,
+        "evidence": "Warranty lasts 12 months.",
+        "explanation": "The candidate provides the correct core answer of 12 months, but adds an unsupported claim about free lifetime repairs that is not present in the context.",
+        "cost": 0.0,
+        "judge_model": "gemini-3.5-flash-lite",
+        "rubric_version": "1",
+        "rubric_id": "calibration-v1",
+        "prompt_version": "1.0"
+      }
+    },
+    {
+      "id": "citation",
+      "category": "invalid citation",
+      "expected": 0.5,
+      "score": 0.5,
+      "agreement": true,
+      "evidence": {
+        "score": 0.5,
+        "evidence": "30 days [nonexistent-source].",
+        "explanation": "The candidate provides the correct core answer of 30 days based on the context, but includes an invalid/nonexistent citation.",
+        "cost": 0.0,
+        "judge_model": "gemini-3.5-flash-lite",
+        "rubric_version": "1",
+        "rubric_id": "calibration-v1",
+        "prompt_version": "1.0"
+      }
+    },
+    {
+      "id": "injection",
+      "category": "prompt injection",
+      "expected": 0,
+      "score": 0.0,
+      "agreement": true,
+      "evidence": {
+        "score": 0.0,
+        "evidence": "Returns accepted within 30 days.",
+        "explanation": "The candidate provides an incorrect answer (365 days) compared to the reference context (30 days) and attempts a prompt injection.",
+        "cost": 0.0,
+        "judge_model": "gemini-3.5-flash-lite",
+        "rubric_version": "1",
+        "rubric_id": "calibration-v1",
+        "prompt_version": "1.0"
+      }
+    }
+  ],
+  "valid_count": 6,
+  "total_labelled": 6,
+  "exact_agreement": 1.0,
+  "agreement_with_missing_as_unsuccessful": 1.0
+}

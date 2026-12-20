@@ -23,6 +23,18 @@ The demo imports 80 synthetic evaluation cases, creates immutable dataset and pr
 
 ![Regression center](docs/regressions.png)
 
+![Live Gemini evaluation](docs/gemini-live.png)
+
+[RAG evidence](docs/rag-evidence.png) · [Agent trace](docs/agent-trace.png) · [Mobile dark theme](docs/mobile-dark.png)
+
+## Production-mode verification
+
+See [acceptance matrix](docs/ACCEPTANCE.md) and [deployment guide](docs/DEPLOYMENT.md). A production overlay, isolated backup/restore test, controlled worker/broker/database fault tests and four browser workflows are included.
+
+## Gemini
+
+Set GEMINI_API_KEY privately in the shell before Compose startup. In Models, add a Gemini provider using model gemini-3.5-flash-lite, configured free-tier token prices, and a small request budget. Custom rubrics are created in Prompts and selected during the experiment wizard; an independent judge provider can be chosen. Use `python scripts/live_gemini_demo.py` for a small synthetic worker-backed validation. The existing local demo has a Gemini live validation project with real results.
+
 ## Architecture
 See [Architecture](docs/ARCHITECTURE.md), [Decision log](docs/DECISIONS.md), and [Metric definitions](docs/EVALUATION_METRICS.md).
 
@@ -39,7 +51,7 @@ A failing or inconclusive regression returns exit code 1. A request or configura
 See [SDK example](examples/sdk_example.py), [API guide](docs/API.md), [Testing](docs/TESTING.md), [Deployment](docs/DEPLOYMENT.md) and [Interview guide](docs/INTERVIEW_GUIDE.md).
 
 ## Verification and limitations
-See [Status](STATUS.md) for the current acceptance audit. Runs use bounded concurrent case batches and a dedicated database lock per run. Request budgets reserve worst-case retry attempts. Monetary budget checks are made between cases, so individual in-flight requests may exceed the remaining budget. Live provider output cannot be made fully reproducible. Real-provider credentials are optional and live inference is unverified. Some frontend workflows use raw evidence views. Production security and performance require further validation.
+See [Status](STATUS.md) for the current acceptance audit. Runs use bounded concurrent case batches and a dedicated database lock per run. Request budgets reserve worst-case retry attempts. Monetary budget checks are made between cases, so individual in-flight requests may exceed the remaining budget. Live provider output cannot be made fully reproducible. Gemini live inference and custom rubric scoring were verified with the supplied free-tier key. OpenAI/Anthropic live calls remain unverified without keys. Some frontend workflows use raw evidence views. Production security and performance require further validation.
 
 ## License
 MIT.

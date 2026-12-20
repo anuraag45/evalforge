@@ -5,6 +5,7 @@ test('real offline evaluation is inspectable',async({page})=>{
  await page.getByLabel('Password').fill('EvalForge-demo-local-2026');
  await page.getByRole('button',{name:'Sign in'}).click();
  await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible();
+ await page.getByLabel('Project',{exact:true}).selectOption({label:'Evaluation lab'});
  await expect(page.getByRole('heading',{name:'Release readiness'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Precision fixture',exact:true}).first()).toBeVisible();
  await page.screenshot({path:'../../docs/overview.png',fullPage:true});

@@ -1,0 +1,8 @@
+{
+  "startup": "PASS",
+  "migrations": "PASS",
+  "production_demo_disabled": "PASS",
+  "service_restart_and_persistence": "PASS",
+  "volume_persistence": "PASS",
+  "backup_restore": "PASS"
+}

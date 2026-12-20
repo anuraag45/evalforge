@@ -196,3 +196,25 @@ class Audit(Entity):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     action: Mapped[str] = mapped_column(String(120))
     target_id: Mapped[str] = mapped_column(String(36))
+
+
+class RubricVersion(Scoped):
+    __tablename__ = "rubric_versions"
+    __table_args__ = (UniqueConstraint("project_id", "name", "number"),)
+    name: Mapped[str] = mapped_column(String(120))
+    number: Mapped[int]
+    criteria: Mapped[str] = mapped_column(Text)
+    scoring_guidance: Mapped[str] = mapped_column(Text)
+
+
+class ImportJob(Scoped):
+    __tablename__ = "import_jobs"
+    dataset_id: Mapped[str] = mapped_column(ForeignKey("datasets.id"), index=True)
+    status: Mapped[str] = mapped_column(String(24), index=True, default="QUEUED")
+    format: Mapped[str] = mapped_column(String(10))
+    content: Mapped[str | None] = mapped_column(Text)
+    processed: Mapped[int] = mapped_column(default=0)
+    total: Mapped[int | None]
+    version_id: Mapped[str | None] = mapped_column(ForeignKey("dataset_versions.id"))
+    error: Mapped[str | None] = mapped_column(Text)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

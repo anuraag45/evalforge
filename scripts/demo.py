@@ -26,9 +26,12 @@ def seed(url, email, password):
             auth = login.json()
         c.headers["Authorization"] = "Bearer " + auth["token"]
         workspace = request("GET", "/workspaces")["items"][0]
-        project = request("GET", "/workspaces/" + workspace["id"] + "/projects")[
+        projects = request("GET", "/workspaces/" + workspace["id"] + "/projects")[
             "items"
-        ][0]
+        ]
+        project = next(
+            (p for p in projects if p["name"] == "Evaluation lab"), projects[0]
+        )
         prefix = "/projects/" + project["id"]
 
         def get(path):

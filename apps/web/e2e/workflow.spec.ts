@@ -15,9 +15,15 @@ test('create and evaluate a project through the browser',async({page})=>{
  await page.getByLabel('Dataset name').fill('Browser dataset');
  await page.getByRole('button',{name:'Create',exact:true}).click();
  await page.getByRole('button',{name:'Browser dataset'}).click();
- await page.getByLabel('Cases',{exact:true}).fill('{"id":"8","input":"What is the refund window?","reference_answer":"30 days"}');
+ await page.getByRole('textbox',{name:'Cases',exact:true}).fill('{"id":"8","input":"What is the refund window?","reference_answer":"30 days"}');
  await page.getByRole('button',{name:'Import new version'}).click();
- await expect(page.getByRole('button',{name:'Version 1 · 1 cases'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Version 1 · 1 cases'})).toBeVisible({timeout:40000});
+ await page.getByRole('textbox',{name:'Cases',exact:true}).fill('{}');
+ await page.getByRole('button',{name:'Import new version'}).click();
+ await expect(page.getByText('Invalid case at row 1',{exact:false})).toBeVisible({timeout:40000});
+ await page.getByRole('textbox',{name:'Cases',exact:true}).fill('{"id":"9","input":"Second immutable version","reference_answer":"answer"}');
+ await page.getByRole('button',{name:'Import new version'}).click();
+ await expect(page.getByRole('button',{name:'Version 2 · 1 cases'})).toBeVisible({timeout:40000});
  await page.getByRole('button',{name:'Models',exact:true}).click();
  for(const [name,model] of [['Precision browser','fixture-precise'],['Economy browser','fixture-economy']]){
    await page.getByLabel('Name',{exact:true}).fill(name);
@@ -31,6 +37,14 @@ test('create and evaluate a project through the browser',async({page})=>{
  await page.getByRole('button',{name:'Browser prompt'}).click();
  await page.getByRole('button',{name:'Save immutable version'}).click();
  await expect(page.getByRole('heading',{name:'Version 1'})).toBeVisible();
+ await page.getByLabel('User template').fill('Revised {{question}}');
+ await page.getByRole('button',{name:'Save immutable version'}).click();
+ await expect(page.getByRole('heading',{name:'Version 2'})).toBeVisible();
+ await page.getByLabel('Rubric name').fill('Browser rubric');
+ await page.getByLabel('Criteria',{exact:true}).fill('Check factual accuracy against evidence');
+ await page.getByLabel('Scoring guidance').fill('Score from zero to one');
+ await page.getByRole('button',{name:'Save rubric version'}).click();
+ await expect(page.getByText('Browser rubric · v1',{exact:true})).toBeVisible();
  for(const [name,model] of [['Good run','Precision browser'],['Bad run','Economy browser']]){
    await page.getByRole('button',{name:'New experiment'}).click();
    const dialog=page.getByRole('dialog');
@@ -68,4 +82,9 @@ test('create and evaluate a project through the browser',async({page})=>{
  const download=page.waitForEvent('download');
  await page.getByRole('button',{name:'Export report'}).click();
  expect((await download).suggestedFilename()).toBe('regression.json');
+ await page.getByRole('combobox',{name:'Candidate',exact:true}).selectOption({label:'Good run'});
+ await page.getByRole('button',{name:'Check regression'}).click();
+ await expect(page.getByText('pass',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Sign out'}).click();
+ await expect(page.getByRole('heading',{name:'Welcome to EvalForge'})).toBeVisible();
 });

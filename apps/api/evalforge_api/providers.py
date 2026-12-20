@@ -2,8 +2,9 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 VARIABLE = re.compile(r"{{\s*([A-Za-z_]\w*)\s*}}")
 
@@ -23,7 +24,11 @@ def render(template, values):
     return VARIABLE.sub(substitute, template)
 
 
-def generate(settings, system, prompt, case):
+class ProviderError(RuntimeError):
+    """Sanitized upstream failure suitable for persisted results."""
+
+
+def generate(settings, system, prompt, case, structured=False):
     started = time.perf_counter()
     kind, model = settings["kind"], settings["model"]
     if kind == "fixture":
@@ -45,9 +50,16 @@ def generate(settings, system, prompt, case):
             "tool_calls": case.get("expected_tool_calls", []) if correct else [],
         }
     else:
-        key = os.getenv("OPENAI_API_KEY" if kind == "openai" else "ANTHROPIC_API_KEY")
+        variable = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY"}[kind]
+        key = os.getenv(variable)
+        secret_file = os.getenv(variable + "_FILE")
+        if secret_file:
+            try:
+                key = Path(secret_file).read_text(encoding="utf-8").strip()
+            except OSError:
+                raise ProviderError("Provider secret file unavailable") from None
         if not key:
-            raise RuntimeError("Provider credential is not configured")
+            raise ProviderError("Provider credential is not configured")
         headers = (
             {"Authorization": "Bearer " + key}
             if kind == "openai"
@@ -62,9 +74,31 @@ def generate(settings, system, prompt, case):
         if kind == "openai":
             url = "https://api.openai.com/v1/chat/completions"
             body["messages"].insert(0, {"role": "system", "content": system})
-        else:
+        elif kind == "anthropic":
             url = "https://api.anthropic.com/v1/messages"
             body["system"] = system
+        else:
+            if not re.fullmatch(r"gemini-[A-Za-z0-9._-]+", model):
+                raise ProviderError("Invalid Gemini model identifier")
+            url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
+            headers = {"x-goog-api-key": key}
+            body = {
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": settings["temperature"], "maxOutputTokens": settings["max_tokens"]},
+            }
+            if system:
+                body["systemInstruction"] = {"parts": [{"text": system}]}
+            if structured:
+                body["generationConfig"]["responseMimeType"] = "application/json"
+                body["generationConfig"]["responseSchema"] = {
+                    "type": "OBJECT",
+                    "properties": {
+                        "score": {"type": "NUMBER"},
+                        "evidence": {"type": "STRING"},
+                        "explanation": {"type": "STRING"},
+                    },
+                    "required": ["score", "evidence", "explanation"],
+                }
         for attempt in range(settings["retries"] + 1):
             try:
                 result = httpx.post(
@@ -82,33 +116,80 @@ def generate(settings, system, prompt, case):
                     504,
                 )
                 if not retryable or attempt == settings["retries"]:
-                    raise RuntimeError("Provider request failed") from None
-                time.sleep(min(5, 0.25 * 2**attempt))
+                    reason = (
+                        f"HTTP {error.response.status_code}"
+                        if isinstance(error, httpx.HTTPStatusError)
+                        else "timeout"
+                        if isinstance(error, httpx.TimeoutException)
+                        else "network failure"
+                    )
+                    raise ProviderError("Provider request failed: " + reason) from None
+                delay = 0.25 * 2**attempt
+                if isinstance(error, httpx.HTTPStatusError):
+                    try:
+                        delay = max(delay, float(error.response.headers.get("Retry-After", "0")))
+                    except ValueError:
+                        pass
+                time.sleep(min(5, delay))
+            except (ValueError, TypeError):
+                raise ProviderError("Provider returned malformed JSON") from None
+        if not isinstance(data, dict):
+            raise ProviderError("Provider returned malformed response object")
         usage = data.get("usage", {})
-        if kind == "openai":
-            message = data["choices"][0]["message"]
-            response = {
-                "content": message.get("content") or "",
-                "input_tokens": usage.get("prompt_tokens"),
-                "output_tokens": usage.get("completion_tokens"),
-                "finish_reason": data["choices"][0].get("finish_reason"),
-                "tool_calls": [
-                    {"name": t["function"]["name"], "arguments": json.loads(t["function"]["arguments"])}
-                    for t in message.get("tool_calls", [])
-                ],
-            }
-        else:
-            response = {
-                "content": "\n".join(t["text"] for t in data["content"] if t["type"] == "text"),
-                "input_tokens": usage.get("input_tokens"),
-                "output_tokens": usage.get("output_tokens"),
-                "finish_reason": data.get("stop_reason"),
-                "tool_calls": [
-                    {"name": t["name"], "arguments": t["input"]} for t in data["content"] if t["type"] == "tool_use"
-                ],
-            }
+        try:
+            if kind == "openai":
+                message = data["choices"][0]["message"]
+                response = {
+                    "content": message.get("content") or "",
+                    "input_tokens": usage.get("prompt_tokens"),
+                    "output_tokens": usage.get("completion_tokens"),
+                    "finish_reason": data["choices"][0].get("finish_reason"),
+                    "tool_calls": [
+                        {"name": t["function"]["name"], "arguments": json.loads(t["function"]["arguments"])}
+                        for t in message.get("tool_calls", [])
+                    ],
+                }
+            elif kind == "anthropic":
+                response = {
+                    "content": "\n".join(t["text"] for t in data["content"] if t["type"] == "text"),
+                    "input_tokens": usage.get("input_tokens"),
+                    "output_tokens": usage.get("output_tokens"),
+                    "finish_reason": data.get("stop_reason"),
+                    "tool_calls": [
+                        {"name": t["name"], "arguments": t["input"]} for t in data["content"] if t["type"] == "tool_use"
+                    ],
+                }
+            else:
+                try:
+                    candidate = data["candidates"][0]
+                    parts = candidate["content"]["parts"]
+                    usage = data.get("usageMetadata", {})
+                    output_tokens = usage.get("candidatesTokenCount")
+                    if output_tokens is not None:
+                        output_tokens += usage.get("thoughtsTokenCount", 0)
+                    response = {
+                        "content": "".join(p.get("text", "") for p in parts if not p.get("thought")),
+                        "input_tokens": usage.get("promptTokenCount"),
+                        "output_tokens": output_tokens,
+                        "finish_reason": candidate.get("finishReason"),
+                        "tool_calls": [
+                            {"name": p["functionCall"]["name"], "arguments": p["functionCall"].get("args", {})}
+                            for p in parts
+                            if "functionCall" in p
+                        ],
+                    }
+                    if not response["content"] and not response["tool_calls"]:
+                        raise ValueError("Empty response")
+                except (KeyError, IndexError, TypeError, ValueError):
+                    raise ProviderError("Gemini returned no usable candidate") from None
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+            raise ProviderError("Provider returned malformed or unusable response") from None
     response.update(model=model, provider=kind, latency_ms=(time.perf_counter() - started) * 1000)
     a, b = response.get("input_tokens"), response.get("output_tokens")
+    if not isinstance(response.get("content"), str):
+        raise ProviderError("Provider returned invalid content")
+    if any(v is not None and (type(v) is not int or v < 0) for v in (a, b)):
+        raise ProviderError("Provider returned invalid token usage")
     response["tokens"] = a + b if a is not None and b is not None else None
     response["cost"] = (
         (a * settings["input_price"] + b * settings["output_price"]) / 1_000_000
@@ -119,12 +200,13 @@ def generate(settings, system, prompt, case):
 
 
 class Judgment(BaseModel):
-    score: float = Field(ge=0, le=1)
-    evidence: str
-    explanation: str
+    model_config = ConfigDict(extra="forbid", strict=True)
+    score: float = Field(ge=0, le=1, allow_inf_nan=False)
+    evidence: str = Field(min_length=1, max_length=4000)
+    explanation: str = Field(min_length=1, max_length=4000)
 
 
-def judge(metric, case, response, settings):
+def judge(metric, case, response, settings, custom=None):
     rubric = {
         "answer_relevance": "Answers the question directly",
         "groundedness": "Claims supported by supplied contexts",
@@ -132,7 +214,11 @@ def judge(metric, case, response, settings):
         "context_utilization": "Uses relevant context",
         "response_completeness": "Covers requested details",
         "task_completion": "Completes requested task",
-    }[metric]
+    }.get(metric)
+    if custom:
+        rubric = custom["criteria"] + "\nScoring guidance: " + custom["scoring_guidance"]
+    if not rubric:
+        raise ProviderError("Unknown rubric")
     if settings["kind"] == "fixture":
         return None, {"reason": "LLM judge requires a real configured provider"}
     payload = json.dumps(
@@ -153,7 +239,7 @@ def judge(metric, case, response, settings):
     cost_known = True
     for _ in range(2):
         try:
-            result = generate(settings, system, payload, case)
+            result = generate(settings, system, payload, case, structured=True)
             if result.get("cost") is None:
                 cost_known = False
             else:
@@ -163,7 +249,8 @@ def judge(metric, case, response, settings):
                 **judgment.model_dump(),
                 "cost": cost if cost_known else None,
                 "judge_model": settings["model"],
-                "rubric_version": "1.0",
+                "rubric_version": str(custom["number"]) if custom else "1.0",
+                "rubric_id": custom["id"] if custom else None,
                 "prompt_version": "1.0",
             }
         except RuntimeError:
@@ -174,6 +261,7 @@ def judge(metric, case, response, settings):
         "reason": "invalid judge response",
         "cost": cost if cost_known else None,
         "judge_model": settings["model"],
-        "rubric_version": "1.0",
+        "rubric_version": str(custom["number"]) if custom else "1.0",
+        "rubric_id": custom["id"] if custom else None,
         "prompt_version": "1.0",
     }

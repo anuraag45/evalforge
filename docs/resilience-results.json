@@ -1,0 +1,97 @@
+[
+  {
+    "scenario": "worker termination/restart",
+    "status": "COMPLETED",
+    "progress": {
+      "success": 450,
+      "failed": 0,
+      "pending": 0,
+      "skipped": 0
+    },
+    "requests_reserved": 450,
+    "unique_cases": 450,
+    "error": null,
+    "completed_before_fault": 9
+  },
+  {
+    "scenario": "Redis interruption",
+    "status": "COMPLETED",
+    "progress": {
+      "success": 450,
+      "failed": 0,
+      "pending": 0,
+      "skipped": 0
+    },
+    "requests_reserved": 450,
+    "unique_cases": 450,
+    "error": null,
+    "completed_before_fault": 10
+  },
+  {
+    "scenario": "PostgreSQL interruption",
+    "status": "COMPLETED",
+    "progress": {
+      "success": 450,
+      "failed": 0,
+      "pending": 0,
+      "skipped": 0
+    },
+    "requests_reserved": 450,
+    "unique_cases": 450,
+    "error": null,
+    "completed_before_fault": 10
+  },
+  {
+    "scenario": "duplicate task delivery",
+    "status": "COMPLETED",
+    "progress": {
+      "success": 450,
+      "failed": 0,
+      "pending": 0,
+      "skipped": 0
+    },
+    "requests_reserved": 450,
+    "unique_cases": 450,
+    "error": null
+  },
+  {
+    "scenario": "cancel during execution",
+    "status": "CANCELLED",
+    "progress": {
+      "success": 13,
+      "failed": 0,
+      "pending": 0,
+      "skipped": 437
+    },
+    "requests_reserved": 13,
+    "unique_cases": 450,
+    "error": null
+  },
+  {
+    "scenario": "request budget exhaustion",
+    "status": "COMPLETED_WITH_ERRORS",
+    "progress": {
+      "success": 10,
+      "failed": 0,
+      "pending": 0,
+      "skipped": 440
+    },
+    "requests_reserved": 10,
+    "unique_cases": 450,
+    "error": "Request or cost budget exhausted or cost unavailable"
+  },
+  {
+    "scenario": "graceful worker shutdown",
+    "status": "COMPLETED",
+    "progress": {
+      "success": 450,
+      "failed": 0,
+      "pending": 0,
+      "skipped": 0
+    },
+    "requests_reserved": 450,
+    "unique_cases": 450,
+    "error": null,
+    "completed_before_shutdown": 10
+  }
+]

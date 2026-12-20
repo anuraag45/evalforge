@@ -1,6 +1,4 @@
-import csv
 import difflib
-import io
 import json
 import logging
 import os
@@ -11,7 +9,8 @@ from fastapi import FastAPI, Depends, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, text, inspect, func
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
+from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from redis import Redis
 from . import db as models
@@ -37,6 +36,8 @@ from .db import (
     Trace,
     Span,
     Audit,
+    RubricVersion,
+    ImportJob,
 )
 from .schemas import (
     Login,
@@ -54,11 +55,13 @@ from .schemas import (
     GateInput,
     TraceInput,
     RagInput,
+    RubricInput,
 )
 from .security import get_db, authenticate, issue, passwords, member, project, scoped
 from .metrics import METRICS, METRIC_REGISTRY, VERSION, score, aggregate, regression
 from .providers import render, generate
-from .worker import execute, REDIS_URL, TERMINAL, app as celery_app
+from .worker import execute, execute_import, REDIS_URL, TERMINAL, app as celery_app
+from .imports import parse_records, ImportFailure
 from .responses import (
     AuthView,
     NamedView,
@@ -75,10 +78,20 @@ from .responses import (
     BaselineView,
     GateView,
     TraceView,
+    RubricVersionView,
+    ImportJobView,
+    ImportHistory,
     Page,
 )
 
-app = FastAPI(title="EvalForge API", version="1.0.0")
+from .configuration import validate_environment, reserved_demo_email, registration_allowed, live_request_limit
+from .body_limit import BodyLimit
+from starlette.concurrency import run_in_threadpool
+from hashlib import sha256
+
+validate_environment()
+app = FastAPI(title="EvalForge API", version="1.1.0")
+app.add_middleware(BodyLimit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[os.getenv("WEB_ORIGIN", "http://localhost:13000")],
@@ -101,15 +114,25 @@ async def request_log(request: Request, call_next):
         and int(request.headers.get("content-length", "0")) > 8_000_000
     ):
         return JSONResponse({"detail": "Request exceeds size limit"}, 413)
-    if request.url.path in (P + "/auth/login", P + "/auth/register"):
+    auth_request = request.url.path in (P + "/auth/login", P + "/auth/register")
+    authorization = request.headers.get("authorization")
+    if auth_request or (authorization and request.method in ("POST", "PATCH", "DELETE")):
         try:
-            key = "ef:rate:" + request.client.host
-            with redis.pipeline() as pipe:
-                count, _ = pipe.incr(key).expire(key, 60, nx=True).execute()
-            if count > 30:
-                return JSONResponse({"detail": "Too many authentication requests"}, 429)
+            bucket = (
+                "auth:" + request.client.host if auth_request else "write:" + sha256(authorization.encode()).hexdigest()
+            )
+
+            def limit():
+                with redis.pipeline() as pipe:
+                    return pipe.incr("ef:rate:" + bucket).expire("ef:rate:" + bucket, 60, nx=True).execute()[0]
+
+            count = await run_in_threadpool(limit)
+            if count > (30 if auth_request else 120):
+                return JSONResponse({"detail": "Request rate limit exceeded"}, 429)
         except Exception:
-            return JSONResponse({"detail": "Authentication temporarily unavailable"}, 503)
+            if auth_request:
+                return JSONResponse({"detail": "Authentication temporarily unavailable"}, 503)
+            # Authenticated state changes retain durable DB behavior during Redis outages.
     response = await call_next(request)
     response.headers["X-Request-ID"] = rid
     log.info(
@@ -121,6 +144,18 @@ async def request_log(request: Request, call_next):
         (time.perf_counter() - start) * 1000,
     )
     return response
+
+
+@app.exception_handler(OperationalError)
+async def database_unavailable(request, exc):
+    return JSONResponse({"detail": "Database temporarily unavailable"}, 503)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    return JSONResponse(
+        {"detail": [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]}, 422
+    )
 
 
 @app.exception_handler(IntegrityError)
@@ -194,6 +229,12 @@ def worker_health(key=A):
 
 @app.post(P + "/auth/register", status_code=201, response_model=AuthView)
 def register(data: Login, db=D):
+    if not registration_allowed():
+        raise HTTPException(403, "Registration is disabled")
+    if reserved_demo_email(data.email) or (
+        os.getenv("EVALFORGE_ENV") == "production" and data.password == "EvalForge-demo-local-2026"
+    ):
+        raise HTTPException(403, "Demo accounts are disabled in production")
     user = add(db, User(email=data.email.lower(), password_hash=passwords.hash(data.password)))
     workspace = add(db, Workspace(name="Personal workspace"))
     add(db, Membership(workspace_id=workspace.id, user_id=user.id, role="owner"))
@@ -205,6 +246,10 @@ def register(data: Login, db=D):
 
 @app.post(P + "/auth/login", response_model=AuthView)
 def login(data: Login, db=D):
+    if reserved_demo_email(data.email) or (
+        os.getenv("EVALFORGE_ENV") == "production" and data.password == "EvalForge-demo-local-2026"
+    ):
+        raise HTTPException(401, "Invalid credentials")
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     try:
         if not user or not passwords.verify(user.password_hash, data.password):
@@ -354,30 +399,69 @@ def new_version(pid: str, id: str, data: DatasetCases, db=D, key=A):
 
 @app.post(Q + "/datasets/{id}/import", status_code=201, response_model=DatasetVersionView)
 def import_cases(pid: str, id: str, data: ImportInput, db=D, key=A):
+    ensure_project(db, key, Dataset, id, pid)
     try:
-        if data.format == "jsonl":
-            rows = [json.loads(line) for line in data.content.splitlines() if line.strip()]
-        else:
-            rows = []
-            for row in csv.DictReader(io.StringIO(data.content)):
-                for field in (
-                    "contexts",
-                    "expected_document_ids",
-                    "expected_citations",
-                    "expected_tool_calls",
-                    "tags",
-                    "metadata",
-                    "json_schema",
-                ):
-                    if row.get(field):
-                        row[field] = json.loads(row[field])
-                    else:
-                        row.pop(field, None)
-                rows.append({k: v for k, v in row.items() if v not in (None, "")})
-        cases = DatasetCases(cases=rows).cases
-    except (ValueError, TypeError, ValidationError) as e:
-        raise HTTPException(422, "Invalid import: " + str(e)[:500]) from None
+        cases = list(parse_records(data.format, data.content))
+    except ImportFailure as exc:
+        raise HTTPException(422, str(exc)) from None
     return save_version(db, key, pid, id, cases)
+
+
+@app.post(Q + "/datasets/{id}/import-jobs", status_code=202, response_model=ImportJobView)
+def create_import_job(pid: str, id: str, data: ImportInput, db=D, key=A):
+    ensure_project(db, key, Dataset, id, pid)
+    row = add(db, ImportJob(project_id=pid, dataset_id=id, format=data.format, content=data.content))
+    db.commit()
+    try:
+        execute_import.delay(row.id)
+    except Exception:
+        log.warning("Import saved; queue recovery pending job=%s", row.id)
+    return import_view(row)
+
+
+def import_view(row):
+    return {k: v for k, v in serialize(row).items() if k != "content"}
+
+
+@app.get(Q + "/import-jobs/{id}", response_model=ImportJobView)
+def import_status(pid: str, id: str, db=D, key=A):
+    return import_view(ensure_project(db, key, ImportJob, id, pid))
+
+
+@app.get(Q + "/datasets/{id}/import-jobs", response_model=ImportHistory)
+def import_history(pid: str, id: str, db=D, key=A):
+    ensure_project(db, key, Dataset, id, pid)
+    return {
+        "items": [
+            import_view(row)
+            for row in db.scalars(
+                select(ImportJob).where(ImportJob.dataset_id == id).order_by(ImportJob.created_at.desc()).limit(50)
+            )
+        ]
+    }
+
+
+@app.get(Q + "/rubrics", response_model=Page[RubricVersionView])
+def rubrics(pid: str, db=D, key=A):
+    project(db, key, pid)
+    return collection(db, RubricVersion, RubricVersion.project_id == pid)
+
+
+@app.post(Q + "/rubrics", status_code=201, response_model=RubricVersionView)
+def create_rubric(pid: str, data: RubricInput, db=D, key=A):
+    project(db, key, pid)
+    db.scalar(select(Project).where(Project.id == pid).with_for_update())
+    number = (
+        db.scalar(
+            select(func.max(RubricVersion.number)).where(
+                RubricVersion.project_id == pid, RubricVersion.name == data.name
+            )
+        )
+        or 0
+    ) + 1
+    row = add(db, RubricVersion(project_id=pid, number=number, **data.model_dump()))
+    db.commit()
+    return serialize(row)
 
 
 @app.get(Q + "/versions/{id}/stats")
@@ -532,7 +616,12 @@ def summarize(db, run):
         **serialize(run),
         "name": config.name,
         "config": serialize(config),
-        "progress": {"success": counts["SUCCESS"], "failed": counts["ERROR"], "pending": counts["PENDING"]},
+        "progress": {
+            "success": counts["SUCCESS"],
+            "failed": counts["ERROR"],
+            "pending": counts["PENDING"],
+            "skipped": counts["SKIPPED"],
+        },
         "metrics": {m: aggregate(by_metric[m]) for m in config.settings["metrics"]},
     }
 
@@ -608,6 +697,27 @@ def create_run(pid: str, data: RunInput, db=D, key=A):
     provider = ensure_project(db, key, Provider, data.provider_id, pid)
     if set(data.metrics) - set(METRICS) or len(set(data.metrics)) != len(data.metrics):
         raise HTTPException(422, "Unknown or duplicate metrics")
+    judge_provider = (
+        ensure_project(db, key, Provider, data.judge_provider_id, pid) if data.judge_provider_id else provider
+    )
+    if (
+        provider.settings["kind"] != "fixture" or judge_provider.settings["kind"] != "fixture"
+    ) and data.max_requests > live_request_limit():
+        raise HTTPException(422, "Live request budget exceeds server limit")
+    custom = {}
+    if len(data.rubric_version_ids) != len(set(data.rubric_version_ids)):
+        raise HTTPException(422, "Duplicate rubric versions")
+    for rid in data.rubric_version_ids:
+        rubric = ensure_project(db, key, RubricVersion, rid, pid)
+        custom["rubric:" + rid] = {
+            "id": rid,
+            "name": rubric.name,
+            "number": rubric.number,
+            "criteria": rubric.criteria,
+            "scoring_guidance": rubric.scoring_guidance,
+        }
+    if custom and judge_provider.settings["kind"] == "fixture":
+        raise HTTPException(422, "Custom rubrics require a live judge provider")
     cases = list(db.scalars(select(Case).where(Case.version_id == dv.id)))
     for case in cases:
         values = {**case.data, "question": case.data["input"], "context": case.data.get("contexts", [])}
@@ -626,6 +736,9 @@ def create_run(pid: str, data: RunInput, db=D, key=A):
             settings={
                 **data.model_dump(exclude={"name", "dataset_version_id", "prompt_version_id"}),
                 "provider": provider.settings,
+                "judge_provider": judge_provider.settings,
+                "rubrics": custom,
+                "metrics": data.metrics + list(custom),
                 "metric_version": VERSION,
             },
         ),
