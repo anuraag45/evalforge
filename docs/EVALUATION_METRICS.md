@@ -16,6 +16,6 @@ All metrics are version 1.0; unavailable evidence produces null and is omitted f
 | Tokens | Provider-reported input plus output tokens |
 | Cost | Token counts times input/output price per million / 1,000,000 |
 
-Judge metrics use a structured score, evidence and explanation. The rubric is in the system message; candidate text and retrieval context are JSON data. Invalid responses produce null, with invalid-response evidence. Judges are probabilistic and require live provider configuration. Fixture data has simulated token counts and configurable simulated pricing.
+Judge metrics use a structured score, evidence and explanation. The rubric is in the system message; candidate text and retrieval context are JSON data. Invalid responses produce null, with invalid-response evidence. Missing output or an invalid schema is unscored. Custom rubric versions are immutable and may use a separate judge provider, whose settings are copied into the run. Judges are probabilistic and require live provider configuration. Fixture data has simulated token counts and configurable simulated pricing.
 
 Aggregations report count, mean, median, nearest-rank P95, sum and distributions. Comparisons validate dataset version, metric version and retrieval K. No significance claims are made.
