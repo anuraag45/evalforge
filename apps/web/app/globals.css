@@ -5,3 +5,37 @@
 .import-job{border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px;overflow-wrap:anywhere}.panel pre,.panel p,.panel summary{overflow-wrap:anywhere}
 @media(max-width:650px){.sidebar-end{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.sidebar-end .statusline{display:none}.sidebar-end button{font-size:12px}.topbar{gap:5px}.topbar select{min-width:0}.heading{flex-wrap:wrap}.panel{min-width:0}.review-grid{grid-template-columns:minmax(80px,1fr) minmax(0,2fr)}.table-wrap{max-width:100%;overflow-x:auto}} .list button{min-width:0;overflow-wrap:anywhere}.dialog{overscroll-behavior:contain}.dark .wizard-steps li.active{background:#2c524d;color:#bce6da}
 .dark .recharts-cartesian-axis-tick-value{fill:var(--muted)}.dark .recharts-default-tooltip{background:var(--surface)!important;color:var(--text)!important}.dark .recharts-tooltip-label{color:var(--text)}@media(max-width:650px){.sidebar-end button{width:auto}}
+/* Evaluation workspace */
+.shell {font-family:"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.shell:not(.dark){--bg:#f2f5f6;--line:#d7e1e3;--muted:#536671;--text:#132f36;--green:#086754}
+.shell aside{background:#0d292e;color:#f3fffb;--muted:#b5caca;--surface:#17393e;--line:#39575a;overflow-y:auto}
+.shell aside .brand,.shell aside select{color:#f3fffb}
+.shell aside nav button.active,.shell aside nav button:hover{background:#22504e;color:#aeffe2}
+.shell aside nav button.active{box-shadow:inset 3px 0 #79dfbc}
+.shell aside .sidebar-end button:hover{background:#22504e;color:white}
+.shell .primary{background:#086754;color:white}
+.content .panel,.stat{border-radius:12px;box-shadow:0 2px 3px #0b293008}
+.heading h1{font-size:clamp(27px,2.4vw,36px);letter-spacing:-.04em}
+.dashboard-grid .panel{gap:10px}
+.release{padding:0;gap:8px}
+.release>svg{display:none}
+.release strong{font-size:26px}
+.gateTrack{display:flex;height:10px;width:100%;border-radius:4px;overflow:hidden;background:var(--line)}
+.gateTrack i{flex-basis:0;background:#99aab1}
+.gateTrack .PASS{background:#15836c}.gateTrack .FAIL{background:#d16244}
+.scoreDiff{background:#10363b;color:#c6deda;padding:18px 24px;border-radius:12px;display:flex;justify-content:space-around;gap:15px;flex-wrap:wrap;margin:15px 0}
+.scoreDiff strong{display:block;font-size:clamp(20px,2.3vw,32px);color:white}
+.scoreDiff div:last-child strong{color:#ffcd95}
+.chartKey{text-align:center;font-weight:600}
+.chartKey:before,.chartKey span:before{content:"";display:inline-block;height:10px;width:10px;background:#7392b3;margin:0 6px 0 16px}
+.chartKey span:before{background:#287d72}
+.shell summary{cursor:pointer}
+@media(min-width:1000px){
+ .shell .content{padding:22px 30px}
+ .shell .heading{margin-bottom:18px}
+ .shell .stats{margin:0 0 18px;gap:12px}
+ .shell .stat{padding:14px 17px}
+ .shell nav button{padding-block:9px}
+}
+@media(max-width:720px){.shell aside{overflow:visible}.scoreDiff{justify-content:flex-start}.dashboard-grid header{flex-wrap:wrap}}
+.table-wrap th{position:relative}
