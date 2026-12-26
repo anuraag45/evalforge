@@ -6,7 +6,7 @@ from statistics import mean, median
 import json
 from jsonschema import Draft202012Validator, SchemaError
 
-VERSION = "1.0"
+VERSION = "1.1"
 JUDGES = (
     "answer_relevance",
     "groundedness",
@@ -72,6 +72,41 @@ def f1(a, b):
     return 2 * sum((a & b).values()) / (sum(a.values()) + sum(b.values()))
 
 
+def maximum_tool_matches(expected, observed):
+    """Augment one alternating path at a time, without recursive depth limits."""
+    from collections import deque
+
+    def compatible(want, got):
+        arguments = got.get("arguments", {})
+        return want.get("name") == got.get("name") and all(
+            key in arguments and arguments[key] == value for key, value in want.get("arguments", {}).items()
+        )
+
+    owner = {}
+    for start in range(len(expected)):
+        queue = deque([start])
+        parent = {start: None}
+        while queue:
+            left = queue.popleft()
+            for right, got in enumerate(observed):
+                if not compatible(expected[left], got):
+                    continue
+                if right not in owner:
+                    # Flip the whole path back to the newly matched expectation.
+                    while True:
+                        owner[right] = left
+                        if parent[left] is None:
+                            break
+                        left, right = parent[left]
+                    queue.clear()
+                    break
+                previous = owner[right]
+                if previous not in parent:
+                    parent[previous] = (left, right)
+                    queue.append(previous)
+    return len(owner)
+
+
 def score(metric, case, response, k=5):
     output = response.get("content")
     ref = case.get("reference_answer", case.get("expected_output"))
@@ -116,18 +151,9 @@ def score(metric, case, response, k=5):
     elif metric == "citation_recall" and expected_citations and citations is not None:
         value = len(set(expected_citations) & set(citations)) / len(set(expected_citations))
     elif metric == "tool_accuracy" and expected_tools is not None and observed_tools is not None:
-        remaining = list(observed_tools)
-        matches = 0
-        for expected_tool in expected_tools:
-            for index, tool in enumerate(remaining):
-                if expected_tool.get("name") == tool.get("name") and all(
-                    tool.get("arguments", {}).get(key) == val for key, val in expected_tool.get("arguments", {}).items()
-                ):
-                    matches += 1
-                    remaining.pop(index)
-                    break
+        matches = maximum_tool_matches(expected_tools, observed_tools)
         value = matches / max(len(expected_tools), len(observed_tools), 1) if expected_tools or observed_tools else 1.0
-        evidence = {"missing": len(expected_tools) - matches, "unexpected": len(remaining)}
+        evidence = {"missing": len(expected_tools) - matches, "unexpected": len(observed_tools) - matches}
     elif metric in ("latency_ms", "tokens", "cost"):
         value = response.get(metric)
     if value is None:

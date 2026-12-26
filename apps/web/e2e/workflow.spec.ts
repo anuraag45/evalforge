@@ -66,7 +66,8 @@ test('create and evaluate a project through the browser',async({page})=>{
  await page.getByRole('combobox',{name:'Baseline run',exact:true}).selectOption({label:'Good run'});
  await page.getByRole('combobox',{name:'Candidate run',exact:true}).selectOption({label:'Bad run'});
  await page.getByRole('button',{name:'Compare runs'}).click();
- await expect(page.getByText('Cases ordered by exact-match change')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Case changes · largest drops first',exact:true})).toBeVisible();
+ await expect(page.locator('details[data-delta="-1"] summary')).toContainText('What is the refund window?');
  await page.getByRole('button',{name:'Regressions',exact:true}).click();
  await page.getByLabel('Name',{exact:true}).fill('Browser baseline');
  await page.getByRole('combobox',{name:'Completed run',exact:true}).selectOption({label:'Good run'});
