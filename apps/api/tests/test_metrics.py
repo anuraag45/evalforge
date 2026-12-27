@@ -59,3 +59,21 @@ def test_render():
     assert render("{{question}}", {"question": "Hello"}) == "Hello"
     with pytest.raises(ValueError):
         render("{{absent}}", {})
+
+
+def test_tool_matching_reassigns_overlapping_calls_in_both_orders():
+    specific = {"name": "fetch", "arguments": {"id": 1}}
+    broad = {"name": "fetch", "arguments": {}}
+    observed = [specific, {"name": "fetch", "arguments": {"id": 2}}]
+    for expected in ([broad, specific], [specific, broad]):
+        for actual in (observed, observed[::-1]):
+            assert score("tool_accuracy", {"expected_tool_calls": expected}, {"tool_calls": actual})[0] == 1
+    value, evidence = score("tool_accuracy", {"expected_tool_calls": [specific, specific]}, {"tool_calls": observed})
+    assert (value, evidence) == (0.5, {"missing": 1, "unexpected": 1})
+
+
+def test_null_argument_requires_a_present_key():
+    call = {"name": "fetch", "arguments": {"id": None}}
+    case = {"expected_tool_calls": [call]}
+    assert score("tool_accuracy", case, {"tool_calls": [{"name": "fetch", "arguments": {}}]})[0] == 0
+    assert score("tool_accuracy", case, {"tool_calls": [call]})[0] == 1

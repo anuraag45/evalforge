@@ -96,7 +96,7 @@ Dataset edits and imports publish new versions. Prompt edits produce immutable v
 | Reciprocal rank | Inverse rank of the first relevant result, 0 if none is retrieved |
 | Citation precision | Unique valid cited IDs divided by unique cited IDs |
 | Citation recall | Unique expected citations found divided by unique expected citations |
-| Tool accuracy | Greedy one-to-one matches by name and expected argument subset, divided by the larger call count. Two empty lists score 1 |
+| Tool accuracy | Maximum bipartite matching by tool name and expected argument subset (every expected key must exist, including keys with null values), divided by the larger call count. Two empty lists score 1 |
 | Latency | Provider adapter wall-clock duration |
 | Tokens | Reported input plus output tokens when available |
 | Estimated cost | Weighted token counts using the snapshotted per-million-token prices |
@@ -168,7 +168,7 @@ Regression checks use an approved baseline and threshold policy. Missing measure
 
 ## Recorded verification
 
-These measurements use synthetic cases on one local Docker environment.
+Historical measurements from one local Docker environment use synthetic inputs. Fixture outcomes are assigned by case ID. They measure pipeline throughput and cannot establish model quality. External model calls can repeat after a worker crash. The counts below predate the matcher revision and are not current CI status.
 
 | Check | Observed result |
 |---|---|

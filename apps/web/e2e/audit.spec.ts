@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-test('inspect every workspace section and responsive themes',async({page,request})=>{
+test('inspect every workspace section and responsive themes',async({page,request},testInfo)=>{
  const response=await request.get('/api/workspaces');
  expect(response.status()).toBe(401);
  const errors:string[]=[];
@@ -22,11 +22,11 @@ test('inspect every workspace section and responsive themes',async({page,request
  await page.getByRole('button',{name:'RAG Evaluation',exact:true}).click();
  await page.getByRole('button',{name:'Missing evidence',exact:true}).first().click();
  await expect(page.getByRole('heading',{name:'Trace evidence'})).toBeVisible();
- await page.screenshot({path:'../../docs/rag-evidence.png',fullPage:true});
+ await page.screenshot({path:testInfo.outputPath('rag-evidence.png'),fullPage:true});
  await page.getByRole('button',{name:'Agent Traces',exact:true}).click();
  await page.getByRole('button',{name:'Refund support agent · simulated',exact:true}).first().click();
  await expect(page.getByText('Refund assistant',{exact:false}).first()).toBeVisible();
- await page.screenshot({path:'../../docs/agent-trace.png',fullPage:true});
+ await page.screenshot({path:testInfo.outputPath('agent-trace.png'),fullPage:true});
  await page.getByRole('button',{name:'Dark theme'}).click();
  await expect(page.locator('.shell')).toHaveClass(/dark/);
  await page.setViewportSize({width:390,height:844});
@@ -37,7 +37,7 @@ test('inspect every workspace section and responsive themes',async({page,request
    expect(width.scroll).toBeLessThanOrEqual(width.client+2);
  }
  await page.getByRole('button',{name:'Overview',exact:true}).click();
- await page.screenshot({path:'../../docs/mobile-dark.png',fullPage:true});
+ await page.screenshot({path:testInfo.outputPath('mobile-dark.png'),fullPage:true});
  await page.getByRole('button',{name:'New experiment'}).click();
  await page.keyboard.press('Escape');
  await expect(page.getByRole('dialog')).toHaveCount(0);
