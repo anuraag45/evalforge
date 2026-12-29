@@ -166,14 +166,18 @@ evalforge regression check BASELINE_ID POLICY_ID CANDIDATE_ID
 
 Regression checks use an approved baseline and threshold policy. Missing measurements or incompatible configurations can yield INCONCLUSIVE. The CLI exits 0 for PASS and 1 for FAIL or INCONCLUSIVE. Request or configuration errors exit 2. See the [CI workflow](.github/workflows/ci.yml) and [deliberately failing release gate](.github/workflows/regression-example.yml).
 
+### Without Docker
+
+Docker is the documented path and the only one the repository configures. The audit ran the same services without it: PostgreSQL 17 (the Compose version; others untested) and **Redis 7 or later** (Redis 6 fails because the API rate limiter uses `EXPIRE ... NX`). Run `pip install -r apps/api/requirements.txt -e packages/sdk-python`, export `DATABASE_URL` and `REDIS_URL` for those services (see `.env.example`), and from `apps/api` run `alembic upgrade head`, `uvicorn evalforge_api.main:app --port 18090` and `celery -A evalforge_api.worker worker -B`. Then run `python scripts/demo.py`. Start the web app with `cd apps/web && npm ci && npm run build`, then `API_URL` set to the API address and `npm start`.
+
 ## Recorded verification
 
-Historical measurements from one local Docker environment use synthetic inputs. Fixture outcomes are assigned by case ID. They measure pipeline throughput and cannot establish model quality. External model calls can repeat after a worker crash. The counts below predate the matcher revision and are not current CI status.
+Historical measurements from one local Docker environment use synthetic inputs. Throughput, latency and coverage figures below were not reproduced by the later audit, which ran on different hardware without Docker; see [AUDIT.md](AUDIT.md) for what was re-run. Fixture outcomes are assigned by case ID. They measure pipeline throughput and cannot establish model quality. External model calls can repeat after a worker crash. The counts below predate the matcher revision and are not current CI status.
 
 | Check | Observed result |
 |---|---|
-| Backend | 32 passing tests, 87% statement coverage |
-| Browser, SDK and frontend | Four Playwright workflows, one SDK test and one frontend unit test passed. Lint, strict typecheck and production build passed |
+| Backend | 32 passing tests, 87% statement coverage on the publication build (not re-measured). The audit of 2026-12-29 measured 72 passing tests in the CI layout, without a coverage run |
+| Browser, SDK and frontend | Publication build: four Playwright workflows, one SDK test and one frontend unit test. The audit measured 14 Playwright tests, 1 SDK test and 4 frontend unit tests, with lint, strict typecheck and production build passing |
 | Single fixture run | 1,000 cases at concurrency 4 in 11.0 s, 90.9 cases/s |
 | Parallel fixture runs | Two 1,000-case runs, 147.5 cases/s combined |
 | Run summary | 152.4 ms P95 over 20 requests for a 1,000-case run |
