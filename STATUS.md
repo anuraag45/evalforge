@@ -1,3 +1,7 @@
+## Audit update, 2026-12-29 (branch audit/evalforge-fixes)
+
+Verified in a Linux sandbox without Docker, using real PostgreSQL 17, Redis 7.2.5, the API and a Celery worker. Backend suite 44 passed before and 65 passed after the fixes; SDK 1 passed; ruff, web lint, typecheck, vitest and production build passed; pip-audit and npm audit found no known vulnerabilities. The demo, README SDK example, CLI exit codes 0/1/2, benchmarks, cancellation and a live Gemini 3.5 Flash-Lite run (2 cases, exact match and rubric 1.0) passed. Fixed: NaN/Infinity values causing HTTP 500 and stuck import jobs, Gemini model IDs accepted without validation, and an unchecked `EVALFORGE_LIVE_REQUEST_LIMIT`. See [AUDIT.md](AUDIT.md) for commands, results and open findings.
+
 ## Offline verification update
 
 On the local review branch the API suite passed 42 tests against disposable PostgreSQL and Redis 7. Added controlled failures for missing credentials, HTTP 400/429/503, connection errors, timeout, malformed JSON, empty output and truncation. One SDK mock test passed separately. The offline demo reproduced a one-in-three mismatch and a failed quality gate. The historical throughput and live samples below were not rerun.

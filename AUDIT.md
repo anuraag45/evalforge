@@ -1,0 +1,236 @@
+# EvalForge audit log
+
+Branch `audit/evalforge-fixes`, started 2026-12-29 (sandbox clock). Each step records PASS, FIXED, BLOCKED or OPEN with the exact command that proves it. Results are from this sandbox run only; nothing below is copied from earlier documentation.
+
+## Environment
+
+- Linux sandbox, Python 3.12.13 venv, Node v24.24.0, npm 11.4.2. No Docker.
+- Services run through a local harness instead of Docker Compose: `bash /projects/sandbox/run/with-stack.sh [--api] [--worker] -- '<cmds>'`. It starts PostgreSQL 17 on 127.0.0.1:15452, Redis 7.2.5 on 127.0.0.1:16382, runs `alembic upgrade head`, optionally starts the API (`uvicorn` on 127.0.0.1:18090) and a Celery worker with beat, runs the commands, then stops everything. The sandbox kills background processes at the end of each tool call, so every stack-dependent check runs inside one harness call.
+- Harness quirk: piping the harness output (`with-stack.sh ... | tail`) hangs at teardown because a started service keeps the pipe open. Redirect to a file instead (`with-stack.sh ... > log 2>&1`).
+- Probe scripts used below live outside the repository in `/projects/sandbox/run/probes/` (they are throwaway drivers, not product code). Logs are in `/projects/sandbox/run/logs/`.
+- `GEMINI_API_KEY` was supplied only as an inline environment prefix on individual commands. It is shown below as `GEMINI_API_KEY=<redacted>`. After every live run, `grep -rl` for the key prefix over the repository, harness logs and probe logs returned no matches.
+
+## Summary
+
+| # | Step | Result |
+|---|---|---|
+| 1 | Backend pytest (baseline) | PASS, 44 passed |
+| 2 | SDK pytest | PASS, 1 passed |
+| 3 | Ruff | PASS |
+| 4 | Web `npm ci`, lint, typecheck, vitest, build | PASS |
+| 5 | `scripts/demo.py`, run twice | PASS |
+| 6 | README SDK example | PASS |
+| 7 | `evalforge` CLI commands and exit codes 0/1/2 | PASS |
+| 8 | `scripts/demo_regression_cli.py` | PASS |
+| 9 | `scripts/benchmark.py`, `benchmark_import.py`, `benchmark_api.py` | PASS |
+| 10 | Import edge cases (empty, malformed, oversized CSV/JSONL) | PASS except non-finite numbers, FIXED (F1) |
+| 11 | Non-finite JSON numbers in request bodies | FIXED (F1) |
+| 12 | Production `validate_environment` and missing env vars | PASS except live request limit, FIXED (F3) |
+| 13 | Provider errors, 429, timeouts (controlled) | PASS |
+| 14 | Duplicate registration, repeated runs, cancel, retry | PASS |
+| 15 | Rate limiting | PASS, with an OPEN design finding (S1) |
+| 16 | Gemini ListModels and README model claim | PASS, claim supported |
+| 17 | Gemini live demo (`scripts/live_gemini_demo.py`) | PASS |
+| 18 | Secret scan, working tree and full git history | PASS |
+| 19 | `pip-audit`, `npm audit` | PASS |
+| 20 | Auth, membership and project isolation | PASS |
+| 21 | Input validation review | FIXED (F1, F2), notes below |
+| 22 | Backend pytest after fixes, CI layout, `alembic check`, OpenAPI sync | PASS, 65 passed |
+| 23 | Docker Compose flow from README | BLOCKED (no Docker in sandbox) |
+| 24 | Playwright e2e | Not run in this step (UI pass is a later feature) |
+
+## 1. Automated suites (baseline, before any change)
+
+**1. Backend pytest: PASS.** 44 passed, 1 warning (`StarletteDeprecationWarning` from `fastapi.testclient` about `httpx`).
+```sh
+bash /projects/sandbox/run/with-stack.sh --api --worker -- 'cd apps/api && pytest -q -p no:cacheprovider -v'
+```
+
+**2. SDK pytest: PASS.** 1 passed.
+```sh
+. /projects/sandbox/run/env.sh && cd packages/sdk-python && pytest -q
+```
+
+**3. Ruff: PASS.** `All checks passed!` for both commands.
+```sh
+ruff check apps/api ; ruff check .
+```
+
+**4. Web: PASS.** `npm ci` reported 0 vulnerabilities, `eslint .` and `tsc --noEmit` produced no output, vitest 1 file / 1 test passed, `next build` compiled routes `/`, `/_not-found` and `/api/[...path]`. The web app uses Next.js 16.5.3 (`apps/web/package.json`).
+```sh
+cd apps/web && npm ci && npm run lint && npm run typecheck && npm run test && npm run build
+```
+
+## 2. Documented flow
+
+All of section 2 ran in one harness call: `bash /projects/sandbox/run/with-stack.sh --api --worker -- 'bash /projects/sandbox/run/probes/flow.sh > /projects/sandbox/run/logs/flow1.log 2>&1'`. The individual commands are listed per step.
+
+**5. Seed demo: PASS.** `python scripts/demo.py` printed `Precision fixture COMPLETED 0.9`, `Economy fixture COMPLETED 0.6`, `Regression: ['PASS', 'FAIL']`. A second run against the same database also exited 0 and created a second, independent pair of runs and gates (repeat runs are safe).
+
+**6. README SDK example: PASS.** The README snippet run verbatim with a scoped project key (`EVALFORGE_API_KEY`, `EVALFORGE_PROJECT_ID` from `POST /projects/{pid}/api-keys`) printed a version ID; version number 1 with 1 case.
+```sh
+python /projects/sandbox/run/probes/readme_sdk.py
+```
+
+**7. CLI: PASS.** Run with `EVALFORGE_URL=http://localhost:18090` and the scoped key.
+
+| Command | Observed | Exit |
+|---|---|---|
+| `evalforge --json datasets list` | 4 datasets | 0 |
+| `evalforge --json experiments status RUN` | `COMPLETED`, 80 success | 0 |
+| `evalforge --json experiments results RUN` | 80 items | 0 |
+| `evalforge export RUN --output results.json` | file with 80 items, run `COMPLETED` | 0 |
+| `evalforge --json experiments wait RUN` | `COMPLETED` | 0 |
+| `evalforge --json datasets upload DATASET up.csv --format csv` | new version number 2 | 0 |
+| `evalforge --json experiments run run.json` | `QUEUED` | 0 |
+| `evalforge --json regression check BASELINE POLICY PRECISE_RUN` | `PASS` | 0 |
+| `evalforge --json regression check BASELINE POLICY ECONOMY_RUN` | `FAIL` | 1 |
+| `evalforge --json regression check nope POLICY RUN` | `HTTP 404: {"detail":"Resource not found"}` | 2 |
+| `evalforge --url http://127.0.0.1:1 --json regression check a b c` | `Connection failed` | 2 |
+| `env -u EVALFORGE_API_KEY evalforge datasets list` | `Set EVALFORGE_API_KEY and EVALFORGE_PROJECT_ID` | 2 |
+
+INCONCLUSIVE was not produced live. `packages/sdk-python/src/evalforge/cli.py` returns `0 if status == "PASS" else 1`, so INCONCLUSIVE exits 1 as the README states (code inspection).
+
+**8. Regression CLI script: PASS.** `python scripts/demo_regression_cli.py` printed `PASS exit 0`, `FAIL exit 1` and exited 0. With `--block` it exited 1 as designed.
+
+**9. Benchmarks: PASS.** Sandbox numbers (fixture provider, synthetic inputs; they measure pipeline throughput only):
+
+- `PYTHONPATH=apps/api python scripts/benchmark.py`: token F1 at 84,177 / 98,550 / 97,993 cases/s for 100 / 1,000 / 10,000 cases.
+- `python scripts/benchmark_import.py`: 1,000-case async import accepted in 0.023 s, published (`COMPLETED`) in 0.321 s.
+- `python scripts/benchmark_api.py`: 100 cases at concurrency 1 in 1.64 s (61.2 cases/s); 100 at concurrency 4 in 0.91 s (109.4 cases/s); 1,000 at concurrency 4 in 9.92 s (100.8 cases/s), summary 0.129 s, self-comparison 0.736 s, trace ingestion 12.9 ms mean; two parallel 1,000-case runs in 9.69 s (206.5 cases/s combined); grouped status query 0.797 ms execution.
+
+Decision: `benchmark_import.py` and `live_gemini_demo.py` overwrite `docs/benchmark-import-job.json` and `docs/gemini-live-run.json`. Those files were restored to their committed versions after each run so the sandbox run does not silently replace published evidence. The sandbox results are recorded here instead.
+
+## 3. Edge cases
+
+Driver: `bash /projects/sandbox/run/with-stack.sh -- 'python /projects/sandbox/run/probes/edge.py > /projects/sandbox/run/logs/edge1.log 2>&1'` (in-process `TestClient` against real PostgreSQL and Redis).
+
+**10. Imports.**
+
+| Input | Before | After fix |
+|---|---|---|
+| Empty JSONL | 422 `Import contains no cases` | same |
+| Empty CSV | 422 `CSV requires unique headers including id and input` | same |
+| Header-only CSV | 422 `Import contains no cases` | same |
+| CSV without `input` column | 422 headers message | same |
+| CSV row with an extra column | 422 `Invalid case at row 2` | same |
+| CSV invalid JSON in `tags` | 422 `Invalid case at row 2` | same |
+| CSV field of 200,000 characters | 422 `Malformed CSV or field exceeds parser limit` | same |
+| CSV unterminated quote | 422 same message | same |
+| JSONL array line, garbage line | 422 `Invalid case at row 1` | same |
+| JSONL duplicate IDs | 422 `Duplicate case identifier at row 2` | same |
+| JSONL content over 5,000,000 characters | 422 `string_too_long` | same |
+| Unknown format `xml` | 422 `literal_error` | same |
+| JSONL `"metadata":{"v":NaN}` or `Infinity` | **500** | 422 `Invalid case at row 1` (F1) |
+| Async import job with a `NaN` row | worker raised `DataError`, job stuck `RUNNING` | job `FAILED` with row error (F1) |
+| JSONL input containing `\u0000` | 201 | 201 (accepted; columns are `json`, not `jsonb`) |
+
+**11. Non-finite numbers in request bodies: FIXED (F1).** Before: `POST .../datasets/{id}/versions` with `NaN` in `metadata`, `POST .../policies` with `"maximum_p95_latency_ms": Infinity`, and `POST .../traces` with `NaN` in `data` each returned HTTP 500. After: 422 `Non-finite numbers (NaN, Infinity) are not allowed`.
+
+**12. Production configuration: PASS, one FIXED (F3).** Driver: `bash /projects/sandbox/run/probes/envcheck.sh` (imports `evalforge_api.main` under `env -i` with fake values).
+
+| Environment | Result |
+|---|---|
+| `EVALFORGE_ENV=staging` | RuntimeError `EVALFORGE_ENV must be development or production` |
+| production, nothing set | RuntimeError about non-demo database credentials |
+| production, demo DB password or a 5-character password | same RuntimeError |
+| production, no `REDIS_URL` | RuntimeError `Production requires explicit REDIS_URL` |
+| production, `WEB_ORIGIN=http://...` | RuntimeError `Production requires an HTTPS WEB_ORIGIN` |
+| production, all valid | imports |
+| production, `EVALFORGE_LIVE_REQUEST_LIMIT=lots` | **imported**, then every live run creation would raise `ValueError` (500). After fix: RuntimeError at startup (F3) |
+| development, no variables | imports |
+
+**13. Provider errors: PASS.** Covered by existing controlled-HTTP tests that passed in step 1: `tests/test_hardening.py::test_gemini_and_provider_errors` (timeout, 429 with retry count, malformed JSON, empty candidates) and `tests/test_providers.py` (HTTP 400/429/503, connection errors, truncation, empty output, retry). Live provider failure paths were not forced against the real Gemini API to save free-tier quota.
+
+**14. Registration, repeated runs, cancel: PASS.**
+- Duplicate registration: 409 `Resource conflicts with an existing record`, also for the same email in upper case. Wrong password: 401. 5-character password: 422.
+- Repeated `scripts/demo.py`: see step 5.
+- Cancel (`python /projects/sandbox/run/probes/cancel.py` inside the harness with API and worker): a 2,000-case fixture run cancelled after 1 s ended `CANCELLED` with 70 success, 1,930 skipped, 0 pending (all 2,000 accounted for). Cancelling again returned `CANCELLED` unchanged. Retrying the cancelled run returned 202 and a new `QUEUED` run.
+
+**15. Rate limiting: PASS, with open finding S1.** `python /projects/sandbox/run/probes/ratelimit.py` (after a 61 s pause so earlier logins expired): 30 failed logins returned 401, attempts 31 to 35 returned 429 `Request rate limit exceeded`.
+
+## 4. Gemini
+
+**16. README model claim: PASS (supported).** `GEMINI_API_KEY=<redacted> python /projects/sandbox/run/probes/listmodels.py` returned 75 models. `models/gemini-3.5-flash-lite` is listed with display name `Gemini 3.5 Flash Lite` and supports `generateContent`. A direct `generateContent` call to it returned HTTP 200 with text `OK`. `providers.py` builds `https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`, and `scripts/live_gemini_demo.py`, `scripts/judge_calibration.py` and the tests use `gemini-3.5-flash-lite`. The README's "Gemini 3.5 Flash-Lite" matches the model ID; the hyphen differs from Google's display name only cosmetically.
+
+**17. Live demo: PASS.**
+```sh
+GEMINI_API_KEY=<redacted> bash /projects/sandbox/run/with-stack.sh --api --worker -- 'python scripts/demo.py > /dev/null 2>&1; python scripts/live_gemini_demo.py' > /projects/sandbox/run/logs/gemini1.log 2>&1
+```
+Run `COMPLETED`, 2 success. Answers `30` and `12`; exact match mean 1.0; custom rubric judge mean 1.0 over 2 judgments; latency 505 ms and 1,231 ms (mean 868 ms); 43 and 44 tokens; configured price 0, so cost 0.0 (billing not verified). Repeated after the fixes with the same command: `COMPLETED`, 2 success, exact match 1.0, rubric 1.0, mean latency 2,531 ms.
+
+## 5. Security
+
+**18. Secret scan: PASS.** No matches in the working tree or in `git log -p --all` (12 commits) for Google (`AIza…`, `AQ.…`), OpenAI/Anthropic (`sk-…`, `sk-ant-…`), GitHub (`ghp_…`, `github_pat_…`), Slack, AWS (`AKIA…`), PEM private keys, or EvalForge tokens (`ef_…`/`efs_…` of real length):
+```sh
+git grep -nIE "$PATTERN" -- . ; git log -p --all | grep -nE "$PATTERN"
+```
+The only environment file ever committed is `.env.example` with empty provider keys and the documented local default `evalforge-local-dev`. That default and the synthetic test passwords in `apps/web/e2e/cancel.spec.ts` and `scripts/validate_deployment.ps1` are intentional fixtures; production mode rejects the demo database password (step 12) and the demo account.
+
+**19. Dependency audit: PASS.**
+- `pip-audit -r apps/api/requirements.txt --progress-spinner off`: `No known vulnerabilities found`.
+- `cd apps/web && npm audit` and `npm audit --omit=dev`: `found 0 vulnerabilities`.
+- Note: auditing the whole sandbox venv flags `pip 25.0.1` (PYSEC-2026-3721, fixed in 26.2.0). That is the sandbox tool, not a project dependency.
+
+**20. Auth and isolation: PASS** (edge probe, step 3 driver):
+- Another user's project datasets/providers, workspace members and audit log: 404.
+- Project-scoped API key: `GET /workspaces` and `POST .../api-keys` return 403 `Session required`; another project returns 404; a revoked key returns 401 (existing `test_isolation_and_versioning`).
+- Workspace member (non-owner): can read project datasets (200); listing API keys and inviting members return 404 (owner only). Non-member invite: 404. Inviting an unknown email: 404. Invalid role: 422. Duplicate membership: 409.
+- Creating a run in project B that references project A's provider ID: 404.
+- Code review: every project route goes through `security.project`, `scoped`/`ensure_project` or `version`, which check membership and the key's project. Tokens are stored as SHA-256 digests, passwords with Argon2. Provider hosts are fixed strings.
+
+**21. Input validation: FIXED (F1, F2).** Unknown fields (422 `extra_forbidden`), over-long names (422), `limit=0` (422), non-object preview variables (422) and `runs?q=%` (200, empty) behave correctly. Defects F1 and F2 are described below.
+
+### Open findings (recorded, not fixed here)
+
+- **S1, shared login rate-limit bucket behind the web proxy.** `main.py` keys the auth limit by `request.client.host`. Browser traffic reaches the API through `apps/web/app/api/[...path]/route.ts`, which forwards only `Authorization` and `Content-Type`, so every browser user shares the Next.js server's address and one 30-per-minute login/registration bucket. One client sending 30 bad logins per minute blocks sign-in for everyone using the web UI. A fix needs a trusted-proxy decision (forward the client address from the proxy and trust it only from the web service), so it is left for a deliberate change.
+- **S2, account enumeration (low).** Registration returns 409 for an existing email, and login skips Argon2 verification for unknown emails, so response timing differs. Acceptable for a local tool; worth noting for public deployments.
+- **README "Recorded verification" counts are stale.** README and `docs/TESTING.md` cite 32 backend tests; `STATUS.md` cites 42. This run measured 44 before and 65 after the fixes. The README already says the counts predate the matcher revision.
+- **Docker Compose flow BLOCKED.** `docker compose up -d --build --wait`, `make test` and the production compose file could not be run because the sandbox has no Docker. The same services were exercised through the harness instead.
+
+## 6. Fixes
+
+### F1. NaN/Infinity reach PostgreSQL and cause HTTP 500 or a stuck import job
+
+- **Symptom.** `POST .../datasets/{id}/import` with `{"metadata":{"v":NaN}}` returned 500. The same value in `.../versions`, `.../policies`, `.../traces` or `"max_cost": Infinity` on `.../runs` returned 500. An async import job containing such a row made the worker raise `sqlalchemy.exc.DataError` and left the job `RUNNING`; the 30-second recovery sweep (`worker.recover`) would requeue it indefinitely.
+- **Root cause.** Python's `json.loads`, used by Starlette for request bodies and by `imports.parse_records`, accepts the non-standard tokens `NaN`, `Infinity` and `-Infinity`. Pydantic accepted them in free-form `dict` fields and in float fields that only had a lower bound (`ge=0`), including the string `"inf"`. PostgreSQL `json` columns reject these tokens at insert time, and no handler maps `DataError`.
+- **Fix.** `apps/api/evalforge_api/imports.py` parses records with `parse_constant` that rejects the tokens, so the row gets the usual `Invalid case at row N` error and async jobs end `FAILED`. `apps/api/evalforge_api/schemas.py` sets `allow_inf_nan=False` on the shared `Strict` base and adds a before-validator that rejects non-finite floats anywhere in the input, which covers nested `metadata`, `json_schema`, trace `data` and span `arguments`.
+- **Regression tests.** `apps/api/tests/test_audit_regressions.py`: `test_import_rejects_non_finite_json_numbers`, `test_import_job_with_non_finite_number_fails_cleanly`, `test_request_bodies_reject_non_finite_numbers`, `test_run_rejects_infinite_cost_budget`.
+
+### F2. Gemini providers with invalid model IDs were accepted
+
+- **Symptom.** `POST .../providers` with `{"kind":"gemini","model":"../../x"}` returned 201. Every case of a run using it then failed with `Invalid Gemini model identifier`.
+- **Root cause.** The model ID rule existed only in the adapter (`providers.generate`), not in `ProviderInput`.
+- **Fix.** `GEMINI_MODEL` regex moved to `schemas.py`; `ProviderInput` validates Gemini model IDs at creation (422) and `providers.py` reuses the same pattern, so the two checks cannot drift. The URL was never at risk because the adapter check already blocked `/`.
+- **Regression tests.** `test_gemini_provider_rejects_invalid_model_at_creation` (4 cases) and the positive control `test_gemini_provider_accepts_listed_model`.
+
+### F3. Invalid `EVALFORGE_LIVE_REQUEST_LIMIT` passed startup
+
+- **Symptom.** With `EVALFORGE_LIVE_REQUEST_LIMIT=lots` the API started; every live run creation would then raise `ValueError` in `configuration.live_request_limit()` (HTTP 500).
+- **Root cause.** `validate_environment()` did not check the variable.
+- **Fix.** `validate_environment()` now requires a positive integer when the variable is set, in both modes.
+- **Regression tests.** `test_invalid_live_request_limit_fails_at_startup` (`lots`, `0`, `-5`, `1.5`) and `test_valid_live_request_limit`.
+
+### Proof that the tests fail without the fixes
+
+Before changing source code, the new test file alone gave `19 failed, 2 passed` (the two passes are the positive controls):
+```sh
+bash /projects/sandbox/run/with-stack.sh -- 'cd apps/api && pytest -q -p no:cacheprovider tests/test_audit_regressions.py'
+```
+
+## 7. Verification after fixes
+
+**22. PASS.**
+```sh
+bash /projects/sandbox/run/with-stack.sh --api --worker -- 'cd apps/api && pytest -q -p no:cacheprovider'
+#   65 passed, 1 warning
+bash /projects/sandbox/run/with-stack.sh --api --worker -- 'PYTHONPATH=apps/api pytest -q -p no:cacheprovider apps/api/tests packages/sdk-python/tests'
+#   66 passed (CI layout from .github/workflows/ci.yml)
+bash /projects/sandbox/run/with-stack.sh -- 'cd apps/api && alembic check'
+#   No new upgrade operations detected.
+ruff check apps/api packages/sdk-python
+#   All checks passed!
+cd apps/api && python -c "import json; from evalforge_api.main import app; print(json.load(open('../../docs/openapi.json')) == app.openapi())"
+#   True (the fixes do not change the published OpenAPI contract, so apps/web/app/contract.ts needs no regeneration)
+```
+After the fixes, the edge probe, `scripts/demo.py`, `scripts/demo_regression_cli.py` (`PASS exit 0`, `FAIL exit 1`) and the live Gemini demo were rerun in one harness call and all passed. The web app has no changes in this step; its step 4 results stand.
