@@ -234,3 +234,43 @@ cd apps/api && python -c "import json; from evalforge_api.main import app; print
 #   True (the fixes do not change the published OpenAPI contract, so apps/web/app/contract.ts needs no regeneration)
 ```
 After the fixes, the edge probe, `scripts/demo.py`, `scripts/demo_regression_cli.py` (`PASS exit 0`, `FAIL exit 1`) and the live Gemini demo were rerun in one harness call and all passed. The web app has no changes in this step; its step 4 results stand.
+
+## 8. UI/UX pass (FEAT-002)
+
+Environment: no Docker. API, worker, Postgres and Redis ran through `/projects/sandbox/run/with-stack.sh --api --worker`; the web app ran as `next start` on port 13000 with `API_URL` pointing at the API, all inside one tool call. Browser: Playwright Chromium headless shell 143 (`npx playwright install chromium` worked, no `--with-deps` needed). Seed: `python scripts/demo.py` (demo user, project "Evaluation lab").
+
+**Design direction (decision).** The stylesheet already layered three themes. The last one, "Evaluation studio" (light paper surface, deep teal ink, Georgia headings, flat 4px panels, top navigation), is the one that renders, so I kept it as the single direction and did not restyle. Fixes only add accessibility, feedback and touch-target rules, appended to `apps/web/app/globals.css`.
+
+**Screenshots.** `cd apps/web && node scripts/audit_screenshots.mjs before|after` writes `docs/audit-screenshots/{before,after}-{375,768,1440}-<screen>.png` plus `<phase>-overflow.json`. Screens (18 per width): login, login-error, the 11 sections, experiment-detail, new-experiment-dialog, and empty-overview/datasets/experiments (a fresh account). Full-page PNGs, 110 files, 13 MB total.
+
+| # | Step | Result |
+|---|------|--------|
+| 23 | Screenshots before any change, 3 widths | PASS (54 images). `before-overflow.json`: no page-level horizontal overflow at any width. |
+| 24 | Layout at 375/768/1440 | PASS, no layout break found by eye or by an element-level overflow check. Top nav is a horizontal scroller at 375px and clipped items had no visual cue. FIXED: fade mask on the right edge, scroll snapping, active item scrolled into view, 44px tall targets, 16px input font (no iOS zoom). |
+| 25 | Keyboard and focus | FIXED. No skip link (added `Skip to content` to `#main`). Focus ring missing on `pre`, `summary`, links (added, lighter ring on the dark sidebar). Scrollable `<pre>` blocks (Settings) were not keyboard reachable (axe `scrollable-region-focusable`), now `tabIndex=0`. |
+| 26 | Landmarks and labels | FIXED. Sidebar `aside` and `nav` had no accessible names (`Workspace`, `Sections`). Every input/select/textarea is asserted to have a label or aria-label in the new test; none were missing. |
+| 27 | Contrast | PASS. axe (wcag2a/aa, 2.1) reports no `color-contrast` violations on login or any of the 11 sections at 3 widths. Placeholder text set to the muted token. |
+| 28 | Form feedback | FIXED. Login showed no progress: the button now reads `Signing in…` / `Creating account…`, the form has `aria-busy`, email/password have `autocomplete`, and the 10 character minimum is shown as a hint. Successful create/save actions had no confirmation: a `role=status` notice `Saved.` now appears (cleared on navigation). The existing `Error: Invalid credentials` text is unchanged. |
+| 29 | Empty states | FIXED. An empty project showed `Average latency: — ms` and `Estimated cost: — USD`; unavailable values now read `Not available` (AGENTS.md: null means unavailable). Empty lists keep their guidance text. |
+| 30 | Loading and error states | PASS, unchanged: `Loading workspace…` (`role=status`) and `role=alert` errors already exist. The 503 `Evaluation API unavailable` path in the proxy route was not exercised in the browser. |
+| 31 | Screenshots after, 3 widths | PASS (54 images), `after-overflow.json` shows 0 px overflow. |
+
+**Regression tests** (`apps/web/e2e/ui.spec.ts`, new dev dependency `@axe-core/playwright` 4.14.1, 10 tests). Run against the unfixed build (before any source change), 9 of 10 failed and 1 passed (`1 passed`, `9 failed` in the line reporter; the axe results of the section tests were masked there by the missing `Sections` nav name, so the contrast and `pre` findings come from the later runs). After the fixes the file passes:
+- login: autocomplete attributes, no overflow (page and element level), zero axe violations at 375/768/1440
+- all 11 sections at 375/768/1440: every control labelled, no horizontal overflow, zero axe violations (this caught the `pre` scroll-region bug after the first fix round)
+- experiment dialog at 375px: labelled, no overflow, no axe violations
+- keyboard: skip link first, visible 2px focus ring on the next tab stops
+- empty account: `Not available`, `Saved.` notice
+- login busy state
+
+Note: the `package-lock.json` diff is larger than the one added dependency because the local npm version drops `libc` fields from optional platform packages. Nothing in the dependency versions changed.
+
+**Verification.**
+```sh
+cd apps/web && npm run lint && npm run typecheck && npm run test && npm run build   # all pass (vitest 1 test)
+bash /projects/sandbox/run/with-stack.sh --api --worker -- "bash /projects/sandbox/run/audit_ui.sh 'npx playwright test --reporter=line --workers=1'"
+#   14 passed (the 4 existing specs, unmodified, plus the 10 new tests)
+```
+(`audit_ui.sh` is a local helper outside the repo: it runs `scripts/demo.py`, starts `next start`, runs the given command and stops the server.)
+
+Not done: no light/dark screenshot matrix (dark theme is covered only by the existing `audit.spec.ts` overflow check); `README.md` and `docs/TESTING.md` do not yet mention `e2e/ui.spec.ts`.
