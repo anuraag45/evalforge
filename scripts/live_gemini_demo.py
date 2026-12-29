@@ -121,6 +121,13 @@ def main():
                 for x in exported["items"]
             ],
         }
+        if run["status"] != "COMPLETED":
+            errors = sorted({str(x["error"]) for x in report["cases"] if x["error"]})
+            raise SystemExit(
+                f"Live run ended {run['status']}; docs/gemini-live-run.json was not overwritten. "
+                f"Case errors: {errors or 'none'}. Check that GEMINI_API_KEY is set in the API "
+                "and worker environment and that the key has quota."
+            )
         (root / "docs/gemini-live-run.json").write_text(
             json.dumps(report, indent=2), encoding="utf-8"
         )
@@ -134,9 +141,21 @@ def main():
                 indent=2,
             )
         )
-        assert run["status"] == "COMPLETED"
         assert run["metrics"]["rubric:" + rubric["id"]]["count"] == 2
 
 
+def run():
+    try:
+        main()
+    except httpx.ConnectError:
+        raise SystemExit(
+            "Cannot reach the EvalForge API at http://localhost:18090. Start the stack and run scripts/demo.py first."
+        )
+    except httpx.HTTPStatusError as error:
+        raise SystemExit(
+            f"API returned {error.response.status_code} for {error.request.url.path}: {error.response.text[:200]}"
+        )
+
+
 if __name__ == "__main__":
-    main()
+    run()
