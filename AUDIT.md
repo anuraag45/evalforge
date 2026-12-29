@@ -37,7 +37,14 @@ Branch `audit/evalforge-fixes`, started 2026-12-29 (sandbox clock). Each step re
 | 21 | Input validation review | FIXED (F1, F2), notes below |
 | 22 | Backend pytest after fixes, CI layout, `alembic check`, OpenAPI sync | PASS, 65 passed |
 | 23 | Docker Compose flow from README | BLOCKED (no Docker in sandbox) |
-| 24 | Playwright e2e | Not run in this step (UI pass is a later feature) |
+| 24 | Playwright e2e | PASS, 14 passed (section 8, rerun in section 10) |
+| 25 | UI/UX pass, 3 widths, a11y checks | FIXED (section 8) |
+| 26 | S1 login bucket shared behind the web proxy | FIXED (section 9) |
+| 27 | S2 login timing difference for unknown emails | FIXED (section 9); 409 on duplicate registration kept |
+| 28 | `live_gemini_demo.py` without API / failing run | FIXED (section 9a) |
+| 29 | README/docs claims without code or evidence | FIXED or relabelled (section 11) |
+| 30 | Full rerun from an empty database | PASS except Docker (section 10) |
+| 31 | Gemini live demo, final rerun | PASS (section 10) |
 
 ## 1. Automated suites (baseline, before any change)
 
@@ -183,9 +190,9 @@ The only environment file ever committed is `.env.example` with empty provider k
 
 ### Open findings (recorded, not fixed here)
 
-- **S1, shared login rate-limit bucket behind the web proxy.** `main.py` keys the auth limit by `request.client.host`. Browser traffic reaches the API through `apps/web/app/api/[...path]/route.ts`, which forwards only `Authorization` and `Content-Type`, so every browser user shares the Next.js server's address and one 30-per-minute login/registration bucket. One client sending 30 bad logins per minute blocks sign-in for everyone using the web UI. A fix needs a trusted-proxy decision (forward the client address from the proxy and trust it only from the web service), so it is left for a deliberate change.
-- **S2, account enumeration (low).** Registration returns 409 for an existing email, and login skips Argon2 verification for unknown emails, so response timing differs. Acceptable for a local tool; worth noting for public deployments.
-- **README "Recorded verification" counts are stale.** README and `docs/TESTING.md` cite 32 backend tests; `STATUS.md` cites 42. This run measured 44 before and 65 after the fixes. The README already says the counts predate the matcher revision.
+- **S1, shared login rate-limit bucket behind the web proxy: FIXED in section 9.** The text of the original finding: `main.py` keyed the auth limit by `request.client.host`, and the Next proxy forwarded only `Authorization` and `Content-Type`, so all browser users shared one 30-per-minute bucket.
+- **S2, account enumeration, timing part: FIXED in section 9.** The 409 on duplicate registration is kept (a registration form needs it) and remains an enumeration channel on open deployments. Production mode closes registration by default.
+- **README "Recorded verification" counts are stale.** README and `docs/TESTING.md` cite 32 backend tests; `STATUS.md` cites 42. This run measured 44 before and 65 after the fixes. Corrected in section 11.
 - **Docker Compose flow BLOCKED.** `docker compose up -d --build --wait`, `make test` and the production compose file could not be run because the sandbox has no Docker. The same services were exercised through the harness instead.
 
 ## 6. Fixes
@@ -274,3 +281,80 @@ bash /projects/sandbox/run/with-stack.sh --api --worker -- "bash /projects/sandb
 (`audit_ui.sh` is a local helper outside the repo: it runs `scripts/demo.py`, starts `next start`, runs the given command and stops the server.)
 
 Not done: no light/dark screenshot matrix (dark theme is covered only by the existing `audit.spec.ts` overflow check); `README.md` and `docs/TESTING.md` do not yet mention `e2e/ui.spec.ts`.
+
+## 9. S1 and S2 (FEAT-003)
+
+**Decision (S1).** The web proxy now sends the client address in `X-EvalForge-Client-IP` (`apps/web/app/clientIp.ts`: last `X-Forwarded-For` entry, else `X-Real-IP`; the proxy builds a fresh header set, so a client-sent `X-EvalForge-Client-IP` is never forwarded). The API (`client_address` in `apps/api/evalforge_api/main.py`) uses it only when `EVALFORGE_TRUST_PROXY=true` and the value parses as an IP address; otherwise the TCP peer address is used. Reasons: a default-on header would let anyone who can reach the API directly pick a fresh bucket per request and bypass the limit, so it is opt-in. The last `X-Forwarded-For` entry is the one the nearest reverse proxy appended, so a client-supplied prefix (`6.6.6.6, real`) is ignored. Alternatives rejected: reading the first entry (spoofable), trusting the header always (bypass), disabling the auth limit behind the proxy (removes brute-force protection). Defaults: `compose.production.yml` sets `true` (production already requires a TLS reverse proxy in front of web, and the API port is not published); `compose.yml` and `.env.example` set `false` (the local web port has no reverse proxy, so local browser users keep sharing one bucket, which is a known local-only limitation). Documented in `docs/DEPLOYMENT.md` under "Client IP and login rate limit".
+
+**Decision (S2).** Login now always runs one Argon2 verification (against `DUMMY_HASH` for unknown emails), removing the cheap timing signal. Duplicate registration still returns 409; changing that would break the registration form's error message and is not safe to remove cheaply.
+
+**Regression tests** (`apps/api/tests/test_audit_regressions.py`, 4 new, plus 3 vitest cases in `apps/web/app/clientIp.test.ts`). Run against the previous `main.py`: `test_forwarded_client_ip_separates_login_buckets_when_proxy_trusted` and `test_login_verifies_a_hash_for_unknown_emails` fail (`assert 429 == 401`, `no attribute 'DUMMY_HASH'`), 23 others pass. The other two are guards and pass before and after by design: `test_forwarded_client_ip_is_ignored_unless_trusted` (31 spoofed addresses still hit 429) and `test_invalid_forwarded_client_ip_falls_back_to_peer`.
+
+**End-to-end proof through the real Next proxy** (`/projects/sandbox/run/probes/proxy_ip.sh`, 31 bad logins as forwarded client A, then client B):
+```sh
+EVALFORGE_TRUST_PROXY=true  bash /projects/sandbox/run/with-stack.sh --api --worker -- "bash /projects/sandbox/run/audit_ui.sh 'bash /projects/sandbox/run/probes/proxy_ip.sh'"
+#   client A last 3: 401 401 429 | client B first: 401 | spoofed-prefix 'client A' still limited: 429
+EVALFORGE_TRUST_PROXY=false bash /projects/sandbox/run/with-stack.sh --api --worker -- "bash ..."
+#   client A last 3: 429 429 429 | client B first: 429 (the header is ignored, shared bucket as before)
+```
+Not verified: behaviour behind a real TLS reverse proxy (none in the sandbox); the setting assumes the proxy overwrites or appends to `X-Forwarded-For`.
+
+### 9a. Features added (gaps closed)
+
+| Feature | Gap observed | Test |
+|---|---|---|
+| `scripts/live_gemini_demo.py`: clear exit when the API is unreachable, non-zero exit with the per-case errors when the run is not `COMPLETED`, and `docs/gemini-live-run.json` is no longer overwritten by a failed run | Without a server-side `GEMINI_API_KEY` the script overwrote the committed live-result JSON with an error report and ended on a bare `AssertionError`; an unreachable API produced a raw `httpx.ConnectError` traceback | `apps/api/tests/test_scripts.py` (2 tests, both fail on the old script with `AttributeError: no attribute 'run'`) |
+| README section "Without Docker" | The only documented run path was Docker; the Redis 7 requirement (Redis 6 fails on `EXPIRE ... NX`) appeared nowhere outside `compose.yml` | docs only; steps match the commands used in this audit |
+
+Considered and not added: a dev-stack helper script (the Compose file is the supported path), changes to `scripts/*.py` import ordering (`ruff check scripts` reports 9 style findings that CI does not check).
+
+## 10. Final rerun from zero (FEAT-003)
+
+The sandbox PostgreSQL data directory was deleted and re-created with `initdb` (as the mapped unprivileged user, same `unshare` approach as `with-stack.sh`), then role and database `evalforge` created. This is sandbox-only data. All commands run inside `with-stack.sh`, output redirected to a file.
+
+| Step | Command | Result |
+|---|---|---|
+| Migrations | harness `alembic upgrade head` on the empty database, then `alembic check` | PASS, `No new upgrade operations detected.` |
+| Demo seed, twice | `python scripts/demo.py` | PASS, Precision 0.9 and Economy 0.6, regression `['PASS', 'FAIL']` |
+| README SDK example, CLI (`datasets list`, `experiments status/results/wait`, `export`, upload, config run) | `/projects/sandbox/run/probes/flow.sh` | PASS |
+| CLI regression exit codes | `evalforge regression check ...` | PASS: 0 on PASS, 1 on FAIL, 2 on bad id, unreachable server and missing env |
+| `scripts/demo_regression_cli.py` and `--block` | | PASS (exit 0 and 1 as designed) |
+| `scripts/benchmark.py`, `benchmark_import.py`, `benchmark_api.py` | | PASS (outputs discarded, `docs/*.json` restored) |
+| Cancel and retry; rate limit | probes `cancel.py`, `ratelimit.py` | PASS: `CANCELLED`, retry 202; first 429 at attempt 31 |
+| Backend pytest | `cd apps/api && pytest -q` | PASS, 71 passed |
+| CI layout | `PYTHONPATH=apps/api pytest -q apps/api/tests packages/sdk-python/tests` | PASS, 72 passed |
+| SDK | `pytest -q packages/sdk-python/tests` | PASS, 1 passed |
+| Lint | `ruff check apps/api packages/sdk-python` | PASS |
+| Offline demo | `python apps/api/offline_demo.py` | PASS (expected failing gate shown) |
+| Web | `cd apps/web && npm run lint && npm run typecheck && npm run test && npm run build` | PASS, vitest 4 passed |
+| Playwright | `with-stack.sh ... audit_ui.sh 'npx playwright test --reporter=line --workers=1'` | PASS, 14 passed |
+| Gemini live | `GEMINI_API_KEY=<redacted> bash with-stack.sh --api --worker -- 'python scripts/demo.py; python scripts/live_gemini_demo.py'` | PASS: `COMPLETED`, 2 success, exact match 1.0, rubric 1.0, latency 2,562 ms and 3,321 ms (mean 2,942 ms), 87 tokens, cost 0.0 (billing not verified). Returned `30` and `12` from model `gemini-3.5-flash-lite`. |
+| Docker Compose, `make test`, production overlay, `scripts/validate_deployment.ps1` | | BLOCKED, no Docker in the sandbox |
+
+The live run is a genuine new result, but `docs/gemini-live-run.json` was restored to the committed publication result (latency there is from a different run) so that the committed record is not silently replaced; this run's figures are recorded here only. Latency varies by account and time of day. `grep -rl` for the key prefix over the repository and the harness logs found no matches, and error output was passed through a redaction filter.
+
+## 11. README claims not supported by code or evidence
+
+| Claim | Where | Finding | Action |
+|---|---|---|---|
+| "32 passing tests, 87% statement coverage" | README, `docs/TESTING.md`, `STATUS.md` | Measured 72 in the CI layout (65 after FEAT-001, 71 in `apps/api`); coverage not measured here | Kept as publication figure, labelled "not re-measured", measured counts added |
+| "42 tests" | `STATUS.md` (older update) | Superseded by the audit paragraph at the top | Historical heading added to the 2026-12-20 section |
+| "Four Playwright workflows, one frontend unit test" | README, `docs/TESTING.md` | 14 Playwright tests and 4 vitest tests now | Updated with both numbers |
+| "Latest measured local performance" on "Windows 11 host with Linux Docker containers" | `docs/TESTING.md` | Not reproducible here (Linux, no Docker); the audit did not compare numbers | Heading and text relabelled "Historical, not reproduced" |
+| Throughput, latency, fault recovery, deployment validation figures | README "Recorded verification" | Same hardware limitation; fault injection and deployment validation need Docker | Added a sentence that they were not reproduced by the audit |
+| Run path | README "Run locally" | Docker only; Redis 7 requirement undocumented | "Without Docker" section added |
+| "Gemini 3.5 Flash-Lite" | README | Supported: ListModels lists `models/gemini-3.5-flash-lite`, live run succeeded | None |
+| "Python 3.12+" | README | `apps/api/Dockerfile` and CI use 3.12 and the sandbox ran 3.12.13; the SDK declares `>=3.11` and was only tested on 3.12 | None (3.11 untested) |
+| Live Gemini "about 906 ms mean latency" | README, `docs/gemini-live-run.json` | This audit measured 2,942 ms mean on the same two cases; latency depends on account and time | Left as the recorded historical sample; the new figure is in section 10 |
+
+## 12. Screenshots index
+
+`docs/audit-screenshots/` (110 files): `before-{375,768,1440}-<screen>.png` and `after-{375,768,1440}-<screen>.png` for login and the 11 sections (54 images at each stage plus overflow reports `before-overflow.json`, `after-overflow.json`). Generator: `apps/web/scripts/audit_screenshots.mjs`. Details in section 8.
+
+## 13. Remaining BLOCKED or not done
+
+- Docker Compose flow, `make test`, production overlay, `scripts/validate_deployment.ps1`, `scripts/resilience.py` (requires Docker): BLOCKED, no Docker in the sandbox.
+- OpenAI and Anthropic live calls: no credentials, controlled-response tests only.
+- `EVALFORGE_TRUST_PROXY` behind a real TLS reverse proxy: not exercised. Local Compose keeps one shared login bucket for all browser users by default.
+- No dark-theme screenshot matrix; Node `npm audit` was run once (section 5), not repeated after the final dependency state.
+- Coverage percentage not re-measured.
