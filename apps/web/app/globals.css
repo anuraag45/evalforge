@@ -95,3 +95,22 @@
  .shell aside .brand {font-size:17px}
  .shell .stat strong {font-size:23px}
 }
+
+/* UI audit: single direction = the "Evaluation studio" theme above (light paper surface, deep teal ink,
+   Georgia headings, flat panels). Fixes below only add accessibility, feedback and touch-target rules. */
+.skip{position:absolute;left:8px;top:-60px;z-index:20;background:var(--text,#0d3634);color:#fff;padding:10px 14px;border-radius:4px;font-weight:600;text-decoration:none}
+.skip:focus{top:8px}
+main:focus{outline:none}
+.hint{color:var(--muted);font-size:12px;margin-top:-6px}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+.shell .notice,.shell .error{margin:0 0 14px}
+@media(max-width:680px){
+ input,select,textarea{font-size:16px}
+ button{min-height:40px}
+ .shell aside nav button{min-height:44px}
+ .shell aside nav{scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+ .shell aside nav button{scroll-snap-align:center}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+a:focus-visible,summary:focus-visible,pre:focus-visible{outline:2px solid #38877e;outline-offset:2px}
+.shell aside :focus-visible,.skip:focus-visible{outline-color:#9be8cf}
