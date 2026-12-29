@@ -1,4 +1,5 @@
 import difflib
+import ipaddress
 import json
 import logging
 import os
@@ -105,6 +106,21 @@ D = Depends(get_db)
 A = Depends(authenticate)
 
 
+DUMMY_HASH = passwords.hash("evalforge-timing-equalizer")
+CLIENT_IP_HEADER = "x-evalforge-client-ip"
+
+
+def client_address(request: Request):
+    """Peer address, or the web proxy's forwarded client address when EVALFORGE_TRUST_PROXY=true."""
+    peer = request.client.host if request.client else "unknown"
+    if os.getenv("EVALFORGE_TRUST_PROXY", "false").lower() == "true":
+        try:
+            return str(ipaddress.ip_address(request.headers.get(CLIENT_IP_HEADER, "").strip()))
+        except ValueError:
+            pass
+    return peer
+
+
 @app.middleware("http")
 async def request_log(request: Request, call_next):
     start = time.perf_counter()
@@ -119,7 +135,7 @@ async def request_log(request: Request, call_next):
     if auth_request or (authorization and request.method in ("POST", "PATCH", "DELETE")):
         try:
             bucket = (
-                "auth:" + request.client.host if auth_request else "write:" + sha256(authorization.encode()).hexdigest()
+                "auth:" + client_address(request) if auth_request else "write:" + sha256(authorization.encode()).hexdigest()
             )
 
             def limit():
@@ -252,7 +268,8 @@ def login(data: Login, db=D):
         raise HTTPException(401, "Invalid credentials")
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     try:
-        if not user or not passwords.verify(user.password_hash, data.password):
+        # Unknown emails verify against a dummy hash so response time does not reveal registration.
+        if not passwords.verify(user.password_hash if user else DUMMY_HASH, data.password) or not user:
             raise ValueError()
     except Exception:
         raise HTTPException(401, "Invalid credentials")

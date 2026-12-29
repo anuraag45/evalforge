@@ -123,3 +123,66 @@ def test_valid_live_request_limit(monkeypatch):
     assert live_request_limit() == 50
     monkeypatch.delenv("EVALFORGE_LIVE_REQUEST_LIMIT")
     assert live_request_limit() == 200
+
+
+def _login_status(c, ip=None, email="nobody@example.test"):
+    headers = {"X-EvalForge-Client-IP": ip} if ip else {}
+    return c.post("/api/v1/auth/login", json={"email": email, "password": "wrong-password-1"}, headers=headers).status_code
+
+
+def _flush_auth_buckets():
+    from evalforge_api.main import redis
+
+    for key in redis.scan_iter("ef:rate:auth:*"):
+        redis.delete(key)
+
+
+def test_forwarded_client_ip_separates_login_buckets_when_proxy_trusted(monkeypatch):
+    # S1: behind the web proxy every browser user shared one bucket. Distinct forwarded addresses must not.
+    monkeypatch.setenv("EVALFORGE_TRUST_PROXY", "true")
+    c = TestClient(app, raise_server_exceptions=False)
+    _flush_auth_buckets()
+    noisy = f"203.0.113.{uuid4().int % 200 + 1}"
+    quiet = f"198.51.100.{uuid4().int % 200 + 1}"
+    assert [_login_status(c, noisy) for _ in range(31)][-1] == 429
+    assert _login_status(c, quiet) == 401
+    _flush_auth_buckets()
+
+
+def test_forwarded_client_ip_is_ignored_unless_trusted(monkeypatch):
+    # Spoofing the header must not buy a fresh bucket when EVALFORGE_TRUST_PROXY is unset.
+    monkeypatch.delenv("EVALFORGE_TRUST_PROXY", raising=False)
+    c = TestClient(app, raise_server_exceptions=False)
+    _flush_auth_buckets()
+    statuses = [_login_status(c, f"203.0.113.{i + 1}") for i in range(31)]
+    assert statuses[-1] == 429
+    _flush_auth_buckets()
+
+
+def test_invalid_forwarded_client_ip_falls_back_to_peer(monkeypatch):
+    monkeypatch.setenv("EVALFORGE_TRUST_PROXY", "true")
+    c = TestClient(app, raise_server_exceptions=False)
+    _flush_auth_buckets()
+    statuses = [_login_status(c, "not-an-ip") for _ in range(31)]
+    assert statuses[-1] == 429
+    _flush_auth_buckets()
+
+
+def test_login_verifies_a_hash_for_unknown_emails(monkeypatch):
+    # S2 (timing): unknown emails must cost one Argon2 verification like known emails.
+    from evalforge_api import main
+
+    calls = []
+    real = main.passwords
+
+    class Spy:
+        def verify(self, h, p):
+            calls.append(h)
+            return real.verify(h, p)
+
+    monkeypatch.setattr(main, "passwords", Spy())
+    c = TestClient(app, raise_server_exceptions=False)
+    _flush_auth_buckets()
+    assert _login_status(c, email=f"{uuid4()}@example.test") == 401
+    assert calls == [main.DUMMY_HASH]
+    _flush_auth_buckets()

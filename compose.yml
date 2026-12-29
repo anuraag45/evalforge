@@ -30,6 +30,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:13000}
       EVALFORGE_ENV: ${EVALFORGE_ENV:-development}
+      EVALFORGE_TRUST_PROXY: ${EVALFORGE_TRUST_PROXY:-false}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
