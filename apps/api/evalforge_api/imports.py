@@ -21,6 +21,15 @@ class ImportFailure(ValueError):
     pass
 
 
+def _reject_constant(name):
+    # json.loads accepts NaN/Infinity, which PostgreSQL json columns reject at insert time.
+    raise ValueError("Non-finite number " + name)
+
+
+def strict_json(value):
+    return json.loads(value, parse_constant=_reject_constant)
+
+
 def raw_records(format, content):
     try:
         if format == "jsonl":
@@ -40,11 +49,11 @@ def parse_records(format, content):
     for line, raw in raw_records(format, content):
         try:
             if format == "jsonl":
-                row = json.loads(raw)
+                row = strict_json(raw)
             else:
                 row = {k: v for k, v in raw.items() if v not in (None, "")}
                 for key in JSON_FIELDS & row.keys():
-                    row[key] = json.loads(row[key])
+                    row[key] = strict_json(row[key])
             case = CaseInput.model_validate(row)
         except (ValueError, TypeError, KeyError):
             raise ImportFailure(f"Invalid case at row {line}: check required fields and JSON values") from None

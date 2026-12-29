@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 import httpx
 from pydantic import BaseModel, Field, ConfigDict
+from .schemas import GEMINI_MODEL
 
 VARIABLE = re.compile(r"{{\s*([A-Za-z_]\w*)\s*}}")
 
@@ -80,7 +81,7 @@ def generate(settings, system, prompt, case, structured=False):
             url = "https://api.anthropic.com/v1/messages"
             body["system"] = system
         else:
-            if not re.fullmatch(r"gemini-[A-Za-z0-9._-]+", model):
+            if not GEMINI_MODEL.fullmatch(model):
                 raise ProviderError("Invalid Gemini model identifier")
             url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
             headers = {"x-goog-api-key": key}

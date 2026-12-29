@@ -15,6 +15,9 @@ def validate_environment():
         origin = urlsplit(os.getenv("WEB_ORIGIN", ""))
         if origin.scheme != "https" or not origin.hostname:
             raise RuntimeError("Production requires an HTTPS WEB_ORIGIN")
+    limit = os.getenv("EVALFORGE_LIVE_REQUEST_LIMIT")
+    if limit is not None and (not limit.strip().isdigit() or int(limit) < 1):
+        raise RuntimeError("EVALFORGE_LIVE_REQUEST_LIMIT must be a positive integer")
     return mode
 
 
