@@ -431,3 +431,17 @@ Docker Desktop Engine 29.10.2 on Windows. All runs used isolated Compose project
 | Real reverse proxies | PASS for nginx 1.31.11, Traefik 3.8.3 and Caddy 2.11.9. Each container forwarded HTTP to `web:3000`, with `EVALFORGE_TRUSTED_PROXY_HOPS=1` and `EVALFORGE_TRUSTED_PROXY_CIDRS` set to the Compose network subnet. For each proxy, `POST /api/auth/login` through the web route incremented distinct `ef:rate:auth:*` Redis counters matching two client container IPs. Changing the incoming forwarding header kept the originating client in its own bucket. nginx appended, and Traefik and Caddy used their default edge forwarding behavior. |
 
 The local checks support the Docker Compose workflow. Hosted deployment and its verification are out of scope (section 16).
+
+## 18. Local-only closeout (2026-12-30)
+
+The README and interview walkthrough now lead with the supported local fixture workflow. Earlier Gemini results and deployment research remain historical evidence.
+
+| Check | Observed result |
+|---|---|
+| `docker compose up -d --build --wait` | All five services healthy in a fresh isolated project with provider keys absent. |
+| `python apps/api/offline_demo.py` | The expected Lima mismatch and failing five-point regression gate were reproduced. |
+| `python scripts/demo.py` | Both 80-case fixture runs completed. Precision returned 90% exact match and economy returned 60%. The release gates returned PASS and FAIL. |
+| `python scripts/demo_regression_cli.py` | The SDK fetched seeded datasets and results. The CLI returned 0 for PASS and 1 for FAIL. |
+| `make test` | All 101 API tests passed, with one Starlette TestClient deprecation warning. |
+| `npm run e2e -- --workers=1` in `apps/web` | All 14 headless Chrome tests passed against Compose, including responsive checks at 375, 768 and 1440 px. |
+| `npm audit` in `apps/web` | Updated the transitive ESLint dependency `minimatch` from 11.0.19 to 11.0.31. The resulting lockfile audit reported zero vulnerabilities. |

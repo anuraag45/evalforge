@@ -7,7 +7,7 @@ EvalForge is an LLM evaluation workspace that treats model, prompt, rubric and d
 2. On Overview, show the two 80-case fixture runs and 90% versus 60% exact match. Explain simulated model outputs and token prices; the same evaluation worker calculates scores.
 3. On Datasets, open a version. Import two cases and show the persisted import job; inspect a failed import and the old immutable version.
 4. On Experiments, show a run, scores and case evidence. Compare the two runs and inspect the paired delta and distribution. Demonstrate PASS/FAIL regression reports and export.
-5. On RAG Evaluation and Agent Traces, inspect missing evidence and span timing. Switch to Gemini live validation if present. This contains two actual Gemini generations and rubric judgments. Show the measured live latency and the six-case calibration report. No external model call is required to replay the fixture demo.
+5. On RAG Evaluation and Agent Traces, inspect missing evidence and span timing. The full walkthrough uses local fixtures. The Gemini validation results below are historical evidence.
 
 ## System architecture
 Next.js renders the workspace and proxies authenticated requests to FastAPI. The Python SDK and CLI use the REST API directly. FastAPI validates DTOs and project membership before database access. PostgreSQL holds users, membership, projects, datasets/versions/cases, prompts/versions, provider configurations, rubric versions, experiment configurations/runs/results, metric results, baselines, policies, regression reports, traces/spans, audit records and import jobs.

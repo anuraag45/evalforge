@@ -2,6 +2,8 @@
 
 EvalForge will stay local with Docker Compose and the offline fixture provider. Hosted deployment, hosted account provisioning, and live browser verification on a hosted URL are out of scope.
 
+The local closeout verified startup from fresh Compose volumes, fixture evaluations through the worker, the SDK and regression CLI, and the full 14-test browser suite. The browser suite covered project creation and evaluation, cancellation and export, plus responsive checks at 375, 768 and 1440 px. Follow the [local quickstart](README.md#run-locally) to reproduce the demo.
+
 ## Docker verification, 2026-12-30
 
 The Docker follow-up verified development and production Compose startup, 101 backend tests via `make test`, all six local deployment validation checks, seven resilience scenarios, and one-hop client IP attribution through nginx, Traefik and Caddy. See [AUDIT.md](AUDIT.md#17-docker-completion-follow-up-2026-12-30).

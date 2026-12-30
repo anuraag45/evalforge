@@ -1,5 +1,7 @@
 # Deployment
 
+EvalForge's current operating scope is local Docker Compose with the offline fixture provider. The production overlay is used for local verification. The VM runbook below is retained as a configuration reference.
+
 ## Local development
 Run `docker compose up -d --build --wait`. All five services have health checks (PostgreSQL, Redis, API readiness, Celery worker ping and web HTTP). API startup invokes Alembic. /health is liveness; /ready checks DB and Redis. The worker has 90-second Compose shutdown grace. Volumes persist database and Redis AOF.
 
@@ -17,7 +19,7 @@ Production startup rejects missing/demo DB credentials and non-HTTPS origins. Th
 
 ## Runbook: single VM with Compose and a TLS reverse proxy
 
-Status: nothing has been deployed from this repository. The steps below were written from the repository's Compose files and have not been run against a real VM or domain. AUDIT.md section 16 records why a free deployment was not possible. This runbook is for a host you control (for example an Oracle Always Free VM, or any VPS).
+Hosted deployment is out of scope. These steps describe the configuration for an operator-managed VM and remain unverified on a public host. See [AUDIT.md](../AUDIT.md#16-deployment) for the scope decision and historical hosting research.
 
 1. **Prerequisites.** A Linux VM with Docker Engine and the Compose plugin, a DNS name pointing at it, and ports 80 and 443 open. Keep 3000, 8000, 5432 and 6379 closed to the internet. Clone the repository.
 2. **Generate secrets on the server. Never commit them.**
