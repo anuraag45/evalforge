@@ -9,7 +9,7 @@ Audited original directive, implementation, documentation, database schema, UI a
 | P0 | Recover interrupted run and prevent duplicate result records | Verified local | Worker kill/restart, Redis loss, PostgreSQL loss, duplicate delivery, graceful stop; 450 unique cases each |
 | P0 | Cancellation and budgets | Verified | 13 completed + 437 skipped on cancel, 10 completed + 440 skipped at request limit; browser active cancellation |
 | P0 | Missing metric evidence distinct from zero, failed candidates | Verified | Nullable score, count, null aggregate, JSON schema missing output test; terminal SKIPPED rows |
-| P1 | Provider adapters and real inference | Verified Gemini; controlled OpenAI/Anthropic | Real 2-case Gemini experiment, 2 custom rubric judgments; HTTP timeout/rate limit/malformed response tests. OpenAI and Anthropic credentials absent |
+| P1 | Provider adapters and real inference | Gemini free-tier live verification; controlled OpenAI/Anthropic | Real 2-case Gemini experiment, 2 custom rubric judgments; HTTP timeout/rate limit/malformed response tests. OpenAI and Anthropic live calls are out of scope |
 | P1 | Custom LLM rubrics, immutable versions, structured score | Verified | Scoped rubric versions, independent judge provider, snapshots, 2 real judgments, controlled tests |
 | P1 | Labelled judge behavior and injection | Verified small sample | 6/6 exact matches on supplied human labels, including unsupported claim, invalid citation, injection. No statistical generalization |
 | P1 | Dataset creation, CSV/JSONL, versioning, query, export, async progress | Verified | Persisted jobs, row-specific errors, duplicate delivery, atomic publish, 1,000-case job benchmark |
@@ -24,7 +24,7 @@ Audited original directive, implementation, documentation, database schema, UI a
 | P2 | Large-scale production/advanced visualization | Partial | Full SQL-side pagination/aggregation, per-tenant quotas, large-scale fault/traffic tests, more trace filtering and formal significance testing remain |
 
 ## Remaining limitations and external blockers
-- OpenAI/Anthropic live calls require respective credentials; both controlled adapters are tested. Live Gemini generation and judging passed in a small synthetic evaluation. Configured free-tier prices are estimates, not billing verification.
+- OpenAI and Anthropic live calls are out of scope: owner has no budget for paid APIs. Gemini free tier is the supported live provider. Both controlled adapters are tested. Live Gemini generation and judging passed in a small synthetic evaluation. Configured free-tier prices are estimates, not billing verification.
 - External TLS termination, public application deployment, penetration testing and an operational disaster recovery environment are outside the local verification. The production-mode simulation used an HTTPS-origin setting with local HTTP transport.
 - In-flight/replayed external calls can incur provider charges even when records remain idempotent. Request budgets reserve attempts; monetary budgets are based on recorded usage, not pre-authorized spending.
 - Imports resume by reparsing persisted content; progress is record counts with a precomputed total when parsing succeeds. Source data is held temporarily in the job row, not logs.

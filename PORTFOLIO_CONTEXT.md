@@ -29,7 +29,7 @@ Three interview-ready engineering stories are making results durable across queu
 - 32 backend tests, 87% statement coverage, four browser workflows, and passing SDK/frontend unit tests. [Verification](docs/TESTING.md)
 - 90.9 local fixture cases/s for 1,000 cases, 147.5 cases/s combined for two concurrent runs, 152.4 ms P95 run summary, and 284 ms publication for a 1,000-case async import. These are synthetic Docker results. [Benchmark](docs/benchmark-api-results.json) · [Import](docs/benchmark-import-job.json)
 - Local worker, Redis and PostgreSQL interruption each recovered to 450 unique case results. [Evidence](docs/resilience-results.json)
-- Gemini averaged roughly 906 ms generation latency across two cases. A separate synthetic six-label calibration matched all six. This sample has no statistical significance claim. OpenAI and Anthropic were tested with controlled HTTP responses. [Gemini](docs/gemini-live-run.json) · [Calibration](docs/gemini-calibration.json)
+- Gemini averaged roughly 906 ms generation latency across two cases. A separate synthetic six-label calibration matched all six. This sample has no statistical significance claim. OpenAI and Anthropic were tested with controlled HTTP responses. Their live calls are out of scope because the owner has no budget for paid APIs. Gemini free tier is the supported live provider. [Gemini](docs/gemini-live-run.json) · [Calibration](docs/gemini-calibration.json)
 - Local production-mode build, startup and backup/restore passed. Hosted operation and production-scale performance remain unverified. [Acceptance](docs/ACCEPTANCE.md)
 
 ## Assets and presentation

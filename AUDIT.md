@@ -354,9 +354,9 @@ The screenshots were captured, then removed from the repo to keep history small.
 
 ## 13. Remaining BLOCKED or not done
 
-- Docker Compose flow, `make test`, production overlay, `scripts/validate_deployment.ps1`, `scripts/resilience.py` (requires Docker): BLOCKED, no Docker in the sandbox.
-- OpenAI and Anthropic live calls: no credentials, controlled-response tests only.
-- `EVALFORGE_TRUSTED_PROXY_HOPS` and `EVALFORGE_TRUSTED_PROXY_CIDRS` behind a real reverse proxy chain: covered by unit and TestClient tests only, not exercised with a real proxy. Compose defaults (0 hops, no CIDRs) keep one shared login bucket for all browser users until an operator sets both.
+- Docker Compose, `make test`, the production overlay, deployment validation, and resilience were verified in the 2026-12-30 Docker follow-up below.
+- OpenAI and Anthropic live calls are out of scope: owner has no budget for paid APIs. Gemini free tier is the supported live provider. Controlled-response adapter tests remain in the suite.
+- The Docker follow-up verified a one-hop chain for nginx, Traefik and Caddy. Multi-hop chains retain unit and TestClient coverage. Both proxy settings must match the deployment.
 - No dark-theme screenshot matrix; Node `npm audit` was run once (section 5), not repeated after the final dependency state.
 - Coverage percentage not re-measured.
 - Deployment: BLOCKED, nothing was deployed (section 16).
@@ -373,11 +373,11 @@ The screenshots were captured, then removed from the repo to keep history small.
 
 ## 16. Deployment
 
-**Status: BLOCKED. Nothing was deployed.** No URL exists for this project and none is claimed.
+**Status: BLOCKED.** The owner has not provided access to an Oracle Always Free VM or another host they fund. No free, no-card host identified in this audit runs the Celery worker with beat reliably. Private account provisioning and the live browser checks at 375px and 1440px await an authorized host.
 
 **Why it is blocked.**
 
-1. The sandbox cannot do it. No provider CLIs are on PATH (`vercel`, `flyctl`, `fly`, `render`, `koyeb`, `railway`) and no provider token variables are set (variable names were checked, none for Vercel, Fly, Render, Neon, Upstash, Railway or Koyeb). `gh` is present but its enterprise token is invalid. Docker is not available. Account signup and browser verification need the owner.
+1. The owner has not provided host access. Docker Desktop was available for the local follow-up below. Live verification also requires the owner to enter the private account password at the hidden prompt.
 2. No free, no-card combination runs the stack reliably. EvalForge needs a Next web app, a FastAPI API, a Celery worker with beat (an always-running process with no HTTP port), PostgreSQL and Redis 7+. Deploying only the Vercel Hobby web app would give a frontend whose `/api/*` proxy has no reachable API, so it was not done.
 
 **Provider findings.** Fetched 2026-12-30 from the linked pages. Costs are only those stated on those pages. Lines marked "estimate" are my arithmetic, not a measurement.
@@ -419,3 +419,18 @@ The screenshots were captured, then removed from the repo to keep history small.
 | 2026-12-30 | Bucket IPv6 by /64 and map IPv4-mapped IPv6 to IPv4 | One client can rotate addresses inside its /64; accepted cost is that clients sharing a /64 share a bucket |
 | 2026-12-30 | Keep the private account script's simple email pattern and its `EVALFORGE_NEW_PASSWORD` option | Low impact, operator-only tool; the runbook now says to prefer the prompt on shared hosts |
 | 2026-12-30 | Record deployment as BLOCKED instead of deploying a partial stack | No credentials or CLIs, and no free no-card tier runs a persistent Celery worker with beat (section 16) |
+
+## 17. Docker completion follow-up (2026-12-30)
+
+Docker Desktop Engine 29.10.2 on Windows. All runs used isolated Compose projects and synthetic data, with provider keys excluded from the test processes. Test volumes were retained.
+
+| Check | Observed result |
+|---|---|
+| `docker compose up -d --build --wait --wait-timeout 180` | PASS. All five services healthy in the development stack. |
+| `make test` | Initially failed during pytest collection with `IndexError: 3` in `tests/test_scripts.py`. The image contains the API subtree at `/app`, while the existing script tests need the repository layout and top-level `scripts/`. The target now mounts the checkout read-only and runs the same suite from `/workspace/apps/api`. Rerun passed 101 tests with one Starlette TestClient deprecation warning. |
+| `docker compose -f compose.yml -f compose.production.yml up -d --build --wait` | PASS. All five services healthy with a generated database password and HTTPS origin setting. Only the loopback web port was published. With registration at its default, `POST /api/auth/register` returned HTTP 403. |
+| `pwsh -File scripts/validate_deployment.ps1` | PASS. Ran a local copy with final cleanup changed from `down -v` to `down` to retain data. The six checks passed for startup, demo-account denial, migrations, backup/restore, service restart and persistence across Compose down/up. The validation script temporarily enables registration for its synthetic account. |
+| `python scripts/resilience.py` and `python scripts/resilience.py --graceful-only` | PASS. Worker termination, Redis interruption, PostgreSQL interruption, duplicate delivery and graceful shutdown each completed with 450 unique case records and 450 successes. PostgreSQL interruption recorded 451 request reservations. Cancellation and request-budget exhaustion each recorded 10 successes and 440 skipped cases with their expected terminal statuses. |
+| Real reverse proxies | PASS for nginx 1.31.11, Traefik 3.8.3 and Caddy 2.11.9. Each container forwarded HTTP to `web:3000`, with `EVALFORGE_TRUSTED_PROXY_HOPS=1` and `EVALFORGE_TRUSTED_PROXY_CIDRS` set to the Compose network subnet. For each proxy, `POST /api/auth/login` through the web route incremented distinct `ef:rate:auth:*` Redis counters matching two client container IPs. Changing the incoming forwarding header kept the originating client in its own bucket. nginx appended, and Traefik and Caddy used their default edge forwarding behavior. |
+
+External deployment, actual TLS termination at a public URL, private account creation, and the live evaluation at 375px and 1440px remain BLOCKED for the host-access reason in section 16.

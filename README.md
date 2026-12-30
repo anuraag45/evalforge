@@ -3,7 +3,7 @@
 Run `python -m pip install -r apps/api/requirements.txt` in a Python 3.12+ virtual environment, then `python apps/api/offline_demo.py`. Three constructed answers exercise the real exact-match scorer. Inspect the Lima mismatch and the expected failing five-point regression gate. This example needs no database, API key or model. The separate distributed fixture provider deliberately selects hits by case ID. Its throughput, estimated tokens and simulated costs cannot predict live model performance.
 
 
-EvalForge is a developer-first workspace for LLM evaluation, RAG benchmarking, AI-agent tracing, and automated regression gates. It runs locally with a deterministic fixture provider and supports live Gemini, OpenAI, and Anthropic adapters.
+EvalForge is a developer-first workspace for LLM evaluation, RAG benchmarking, AI-agent tracing, and automated regression gates. It runs locally with a deterministic fixture provider. Gemini free tier is the supported live provider.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [GitHub Actions](https://github.com/anuraag45/evalforge/actions) · [Architecture](docs/ARCHITECTURE.md) · [Portfolio context](PORTFOLIO_CONTEXT.md)
@@ -84,7 +84,7 @@ Dataset edits and imports publish new versions. Prompt edits produce immutable v
 |---|---|
 | Deterministic fixture | Full offline runs, scoring, release gates, and fault tests |
 | Gemini | Live generation and structured judging with Gemini 3.5 Flash-Lite |
-| OpenAI and Anthropic | Controlled adapter responses. Live calls require credentials |
+| OpenAI and Anthropic | Out of scope: owner has no budget for paid APIs. Gemini free tier is the supported live provider. Controlled adapter responses are covered by tests. |
 
 | Deterministic metric | Calculation |
 |---|---|
@@ -204,7 +204,7 @@ Passwords use Argon2. Session and scoped key values are hashed at rest. Access i
 
 ### Known limitations and roadmap
 
-External TLS, production-scale testing, and live OpenAI and Anthropic calls remain unverified. Browser bearer sessions use session storage, provider secrets are operator-scoped, and comparisons are buffered. Possible next steps include SQL-side reporting at higher volumes, tenant quotas and secret isolation, retention controls, and broader judge calibration. [Acceptance matrix](docs/ACCEPTANCE.md)
+External TLS and production-scale testing remain unverified. Browser bearer sessions use session storage, provider secrets are operator-scoped, and comparisons are buffered. Possible next steps include SQL-side reporting at higher volumes, tenant quotas and secret isolation, retention controls, and broader judge calibration. [Acceptance matrix](docs/ACCEPTANCE.md)
 
 ## Repository map
 
