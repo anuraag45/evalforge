@@ -176,7 +176,7 @@ Historical measurements from one local Docker environment use synthetic inputs. 
 
 | Check | Observed result |
 |---|---|
-| Backend | 32 passing tests, 87% statement coverage on the publication build (not re-measured). The audit of 2026-12-29 measured 95 passing tests in the CI layout (94 in `apps/api`), without a coverage run |
+| Backend | 32 passing tests, 87% statement coverage on the publication build (not re-measured). The audit of 2026-12-29 measured 98 passing tests in the CI layout (97 in `apps/api`), without a coverage run |
 | Browser, SDK and frontend | Publication build: four Playwright workflows, one SDK test and one frontend unit test. The audit measured 14 Playwright tests, 1 SDK test and 5 frontend unit tests, with lint, strict typecheck and production build passing |
 | Single fixture run | 1,000 cases at concurrency 4 in 11.0 s, 90.9 cases/s |
 | Parallel fixture runs | Two 1,000-case runs, 147.5 cases/s combined |

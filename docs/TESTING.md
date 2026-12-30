@@ -15,7 +15,7 @@ With the fixture already seeded the browser suite covers all 11 sections, dark a
 
 Backend integration tests exercise real PostgreSQL/Redis and controlled provider HTTP calls. Live Gemini generation and judging were performed separately with user-supplied credentials. OpenAI/Anthropic are controlled-response tests only.
 
-On the publication build, 32 backend tests passed at 87% statement coverage (not re-measured). The 2026-12-29 audit (see [AUDIT.md](../AUDIT.md)) measured 95 backend tests in the CI layout (94 in `apps/api`), 1 SDK test, 5 frontend unit tests and 14 Playwright tests (`workflow`, `demo`, `cancel`, `audit` and `ui` specs). The browser suite on the publication build contained four workflows. The backend build emitted a Starlette TestClient deprecation warning.
+On the publication build, 32 backend tests passed at 87% statement coverage (not re-measured). The 2026-12-29 audit (see [AUDIT.md](../AUDIT.md)) measured 98 backend tests in the CI layout (97 in `apps/api`), 1 SDK test, 5 frontend unit tests and 14 Playwright tests (`workflow`, `demo`, `cancel`, `audit` and `ui` specs). The browser suite on the publication build contained four workflows. The backend build emitted a Starlette TestClient deprecation warning.
 
 ## Historical local performance (publication build)
 Historical, not reproduced: these figures come from a Windows 11 host with Linux Docker containers and were not re-run on that setup. The audit ran the benchmark scripts on a Linux sandbox without Docker and did not compare their numbers with this table. Fixture responses, persisted results, polling included.

@@ -322,8 +322,8 @@ The sandbox PostgreSQL data directory was deleted and re-created with `initdb` (
 | `scripts/demo_regression_cli.py` and `--block` | | PASS (exit 0 and 1 as designed) |
 | `scripts/benchmark.py`, `benchmark_import.py`, `benchmark_api.py` | | PASS (outputs discarded, `docs/*.json` restored) |
 | Cancel and retry; rate limit | probes `cancel.py`, `ratelimit.py` | PASS: `CANCELLED`, retry 202; first 429 at attempt 31 |
-| Backend pytest | `cd apps/api && pytest -q` | PASS, 94 passed (historical: 71 before the proxy-hops work) |
-| CI layout | `PYTHONPATH=apps/api pytest -q apps/api/tests packages/sdk-python/tests` | PASS, 95 passed (historical: 72) |
+| Backend pytest | `cd apps/api && pytest -q` | PASS, 97 passed (historical: 71 before the proxy-hops work) |
+| CI layout | `PYTHONPATH=apps/api pytest -q apps/api/tests packages/sdk-python/tests` | PASS, 98 passed (historical: 72) |
 | SDK | `pytest -q packages/sdk-python/tests` | PASS, 1 passed |
 | Lint | `ruff check apps/api packages/sdk-python` | PASS |
 | Offline demo | `python apps/api/offline_demo.py` | PASS (expected failing gate shown) |
@@ -338,7 +338,7 @@ The live run is a genuine new result, but `docs/gemini-live-run.json` was restor
 
 | Claim | Where | Finding | Action |
 |---|---|---|---|
-| "32 passing tests, 87% statement coverage" | README, `docs/TESTING.md`, `STATUS.md` | Measured 95 in the CI layout (94 in `apps/api`; earlier stages measured 65, 71 and 72); coverage not measured here | Kept as publication figure, labelled "not re-measured", measured counts added |
+| "32 passing tests, 87% statement coverage" | README, `docs/TESTING.md`, `STATUS.md` | Measured 98 in the CI layout (97 in `apps/api`; earlier stages measured 65, 71 and 72); coverage not measured here | Kept as publication figure, labelled "not re-measured", measured counts added |
 | "42 tests" | `STATUS.md` (older update) | Superseded by the audit paragraph at the top | Historical heading added to the 2026-12-20 section |
 | "Four Playwright workflows, one frontend unit test" | README, `docs/TESTING.md` | 14 Playwright tests and 5 vitest tests now | Updated with both numbers |
 | "Latest measured local performance" on "Windows 11 host with Linux Docker containers" | `docs/TESTING.md` | Not reproducible here (Linux, no Docker); the audit did not compare numbers | Heading and text relabelled "Historical, not reproduced" |
