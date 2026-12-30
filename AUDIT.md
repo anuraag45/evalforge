@@ -1,6 +1,6 @@
 # EvalForge audit log
 
-Branch `audit/evalforge-fixes`, started 2026-12-29 (sandbox clock). Each step records PASS, FIXED, BLOCKED or OPEN with the exact command that proves it. Results are from this sandbox run only; nothing below is copied from earlier documentation. The branch is reviewed through PR #2. Counts in sections 1 to 9 are the values measured at the time of each step and are historical; the final counts are in section 10 (rerun on the final commit).
+Branch `audit/evalforge-fixes`, started 2026-12-29 (sandbox clock). Each step records PASS, FIXED, BLOCKED or OPEN with the exact command that proves it. Results are from this sandbox run only; nothing below is copied from earlier documentation. The branch was merged to `main` by PR #2 (squash merge, `1bcd59b`). Hosted CI was green on the branch and on `main`. Counts in sections 1 to 9 are the values measured at the time of each step and are historical; the final counts are in section 10 (rerun on the final commit).
 
 ## Environment
 
@@ -169,7 +169,7 @@ Run `COMPLETED`, 2 success. Answers `30` and `12`; exact match mean 1.0; custom 
 
 ## 5. Security
 
-**18. Secret scan: PASS.** No matches in the working tree or in `git log -p --all` (25 commits, rescanned 2026-12-30 after the review fixes) for Google (`AIza…`, `AQ.…`), OpenAI/Anthropic (`sk-…`, `sk-ant-…`), GitHub (`ghp_…`, `github_pat_…`), Slack, AWS (`AKIA…`), PEM private keys, or EvalForge tokens (`ef_…`/`efs_…` of real length):
+**18. Secret scan: PASS.** No matches in the working tree or in `git log -p --all` (26 commits on the branch before the squash, scanned 2026-12-30 after the review fixes). Rescanned after the merge on `origin/main` (`1bcd59b`, 13 commits): `git log -p origin/main | grep -c 'Ab8RN6'` printed 0. Patterns checked: Google (`AIza…`, `AQ.…`), OpenAI/Anthropic (`sk-…`, `sk-ant-…`), GitHub (`ghp_…`, `github_pat_…`), Slack, AWS (`AKIA…`), PEM private keys, or EvalForge tokens (`ef_…`/`efs_…` of real length):
 ```sh
 git grep -nIE "$PATTERN" -- . ; git log -p --all | grep -nE "$PATTERN"
 ```
@@ -249,7 +249,7 @@ Environment: no Docker. API, worker, Postgres and Redis ran through `/projects/s
 
 **Design direction (decision).** The stylesheet already layered three themes. The last one, "Evaluation studio" (light paper surface, deep teal ink, Georgia headings, flat 4px panels, top navigation), is the one that renders, so I kept it as the single direction and did not restyle. Fixes only add accessibility, feedback and touch-target rules, appended to `apps/web/app/globals.css`.
 
-**Screenshots.** `cd apps/web && node scripts/audit_screenshots.mjs before|after` writes `{before,after}-{375,768,1440}-<screen>.png` plus `<phase>-overflow.json` to `apps/web/.audit-screenshots/` by default (git-ignored; pass an output directory as the second argument to change it). The images are not stored in the branch tip; the key before/after screenshots are attached to PR #2 under the same file names. Screens (18 per width): login, login-error, the 11 sections, experiment-detail, new-experiment-dialog, and empty-overview/datasets/experiments (a fresh account). Full-page PNGs, 110 files, 13 MB total. The two commits that added and removed them still hold the PNGs, so the repository history only shrinks if the branch is squash merged into `main`.
+**Screenshots.** `cd apps/web && node scripts/audit_screenshots.mjs before|after` writes `{before,after}-{375,768,1440}-<screen>.png` plus `<phase>-overflow.json` to `apps/web/.audit-screenshots/` by default (git-ignored; pass an output directory as the second argument to change it). The screenshots were captured, then removed from the repo to keep history small. They are not attached anywhere (GitHub's REST API cannot upload images to PR comments); regenerate them with the command above. Screens (18 per width): login, login-error, the 11 sections, experiment-detail, new-experiment-dialog, and empty-overview/datasets/experiments (a fresh account). Full-page PNGs, 110 files, 13 MB total. The two commits that added and removed them still hold the PNGs on the branch, but the squash merge of PR #2 kept them out of `main` history.
 
 | # | Step | Result |
 |---|------|--------|
@@ -350,7 +350,7 @@ The live run is a genuine new result, but `docs/gemini-live-run.json` was restor
 
 ## 12. Screenshots index
 
-The screenshots are not stored in the repository (the 110 files were removed from the tree of `docs/audit-screenshots/`, but the commits that added them still contain them, and the key before/after images are attached to PR #2). Names to match against the attachments: `before-{375,768,1440}-<screen>.png` and `after-{375,768,1440}-<screen>.png` for login and the 11 sections (54 images at each stage plus overflow reports `before-overflow.json`, `after-overflow.json`). Generator, writing to the git-ignored `apps/web/.audit-screenshots/`: `apps/web/scripts/audit_screenshots.mjs`. Details in section 8.
+The screenshots were captured, then removed from the repo to keep history small. They are not attached anywhere and can be regenerated with `apps/web/scripts/audit_screenshots.mjs`. File names the script writes: `before-{375,768,1440}-<screen>.png` and `after-{375,768,1440}-<screen>.png` for login and the 11 sections (54 images at each stage plus overflow reports `before-overflow.json`, `after-overflow.json`). Generator, writing to the git-ignored `apps/web/.audit-screenshots/`: `apps/web/scripts/audit_screenshots.mjs`. Details in section 8.
 
 ## 13. Remaining BLOCKED or not done
 
@@ -413,7 +413,7 @@ The screenshots are not stored in the repository (the 110 files were removed fro
 | 2026-12-29 | S2: always run one Argon2 verification at login | Removes the timing signal for unknown emails |
 | 2026-12-29 | Replace the boolean with hops plus CIDRs, remove the old variable and header | Supports proxy chains; no safe single-boolean alias exists |
 | 2026-12-29 | Compose defaults to 0 hops and no CIDRs | Trust nothing until the operator states the real chain |
-| 2026-12-29 | Remove `docs/audit-screenshots` from the branch, attach key images to PR #2 | Keeps 13 MB of binaries out of the branch tip and out of `main` once the PR is squash merged. The commits on this branch still hold the PNGs, so history shrinks only on squash merge into `main`, not by this removal alone. The generator writes to a git-ignored path instead |
+| 2026-12-29 | Remove `docs/audit-screenshots` from the branch | Keeps 13 MB of binaries out of the branch tip and, after the squash merge, out of `main`. The images were not attached to the PR (the REST API cannot upload images); they can be regenerated. The generator writes to a git-ignored path instead |
 | 2026-12-29 | Keep publication-build figures labelled historical | Not reproducible without Docker; measured counts added beside them |
 | 2026-12-30 | Drop the `X-Real-IP` fallback in the web route | A caller can set it when the proxy does not overwrite it, which made it a spoofable chain |
 | 2026-12-30 | Bucket IPv6 by /64 and map IPv4-mapped IPv6 to IPv4 | One client can rotate addresses inside its /64; accepted cost is that clients sharing a /64 share a bucket |
