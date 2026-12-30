@@ -45,7 +45,7 @@ Branch `audit/evalforge-fixes`, started 2026-12-29 (sandbox clock). Each step re
 | 29 | README/docs claims without code or evidence | FIXED or relabelled (section 11) |
 | 30 | Full rerun from an empty database | PASS except Docker (section 10) |
 | 31 | Gemini live demo, final rerun | PASS (section 10) |
-| 32 | Deployment | BLOCKED, nothing deployed (section 16) |
+| 32 | Hosted deployment | Out of scope. Local Docker Compose and offline fixture provider (section 16). |
 
 ## 1. Automated suites (baseline, before any change)
 
@@ -359,7 +359,7 @@ The screenshots were captured, then removed from the repo to keep history small.
 - The Docker follow-up verified a one-hop chain for nginx, Traefik and Caddy. Multi-hop chains retain unit and TestClient coverage. Both proxy settings must match the deployment.
 - No dark-theme screenshot matrix; Node `npm audit` was run once (section 5), not repeated after the final dependency state.
 - Coverage percentage not re-measured.
-- Deployment: BLOCKED, nothing was deployed (section 16).
+- Hosted deployment is out of scope. EvalForge runs locally with Docker Compose and the offline fixture provider (section 16).
 
 ## 14. Trusted proxy hops (replaces the S1 setting)
 
@@ -373,12 +373,9 @@ The screenshots were captured, then removed from the repo to keep history small.
 
 ## 16. Deployment
 
-**Status: BLOCKED.** The owner has not provided access to an Oracle Always Free VM or another host they fund. No free, no-card host identified in this audit runs the Celery worker with beat reliably. Private account provisioning and the live browser checks at 375px and 1440px await an authorized host.
+**Hosted deployment is out of scope.** EvalForge will stay local with Docker Compose and the offline fixture provider. Public HTTPS, hosted account provisioning, and live evaluation at 375px and 1440px are outside this scope.
 
-**Why it is blocked.**
-
-1. The owner has not provided host access. Docker Desktop was available for the local follow-up below. Live verification also requires the owner to enter the private account password at the hidden prompt.
-2. No free, no-card combination runs the stack reliably. EvalForge needs a Next web app, a FastAPI API, a Celery worker with beat (an always-running process with no HTTP port), PostgreSQL and Redis 7+. Deploying only the Vercel Hobby web app would give a frontend whose `/api/*` proxy has no reachable API, so it was not done.
+### Historical hosting research
 
 **Provider findings.** Fetched 2026-12-30 from the linked pages. Costs are only those stated on those pages. Lines marked "estimate" are my arithmetic, not a measurement.
 
@@ -393,7 +390,7 @@ The screenshots were captured, then removed from the repo to keep history small.
 | Oracle Always Free ([FAQ](https://www.oracle.com/cloud/free/)) | Credit or debit card required for identity verification (no prepaid or virtual cards). Idle accounts may be reclaimed. Capacity is limited. | Could host everything on one VM for $0, but needs the owner's card and manual signup. |
 | Vercel Hobby | Not re-fetched. | Web app only. Not deployed alone. |
 
-**Options for the owner, with monthly cost from the pages above.**
+**Options considered in the original audit.** Monthly costs reflect the pages cited above.
 
 | Option | Monthly cost | Needs |
 |---|---|---|
@@ -433,4 +430,4 @@ Docker Desktop Engine 29.10.2 on Windows. All runs used isolated Compose project
 | `python scripts/resilience.py` and `python scripts/resilience.py --graceful-only` | PASS. Worker termination, Redis interruption, PostgreSQL interruption, duplicate delivery and graceful shutdown each completed with 450 unique case records and 450 successes. PostgreSQL interruption recorded 451 request reservations. Cancellation and request-budget exhaustion each recorded 10 successes and 440 skipped cases with their expected terminal statuses. |
 | Real reverse proxies | PASS for nginx 1.31.11, Traefik 3.8.3 and Caddy 2.11.9. Each container forwarded HTTP to `web:3000`, with `EVALFORGE_TRUSTED_PROXY_HOPS=1` and `EVALFORGE_TRUSTED_PROXY_CIDRS` set to the Compose network subnet. For each proxy, `POST /api/auth/login` through the web route incremented distinct `ef:rate:auth:*` Redis counters matching two client container IPs. Changing the incoming forwarding header kept the originating client in its own bucket. nginx appended, and Traefik and Caddy used their default edge forwarding behavior. |
 
-External deployment, actual TLS termination at a public URL, private account creation, and the live evaluation at 375px and 1440px remain BLOCKED for the host-access reason in section 16.
+The local checks support the Docker Compose workflow. Hosted deployment and its verification are out of scope (section 16).

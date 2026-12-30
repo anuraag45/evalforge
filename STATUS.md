@@ -1,6 +1,10 @@
+## Current operating scope
+
+EvalForge will stay local with Docker Compose and the offline fixture provider. Hosted deployment, hosted account provisioning, and live browser verification on a hosted URL are out of scope.
+
 ## Docker verification, 2026-12-30
 
-The Docker follow-up verified development and production Compose startup, 101 backend tests via `make test`, all six local deployment validation checks, seven resilience scenarios, and one-hop client IP attribution through nginx, Traefik and Caddy. Hosted deployment and live browser verification are blocked pending owner-provided host access. See [AUDIT.md](AUDIT.md#17-docker-completion-follow-up-2026-12-30).
+The Docker follow-up verified development and production Compose startup, 101 backend tests via `make test`, all six local deployment validation checks, seven resilience scenarios, and one-hop client IP attribution through nginx, Traefik and Caddy. See [AUDIT.md](AUDIT.md#17-docker-completion-follow-up-2026-12-30).
 
 ## Audit update, 2026-12-29 (branch audit/evalforge-fixes)
 
