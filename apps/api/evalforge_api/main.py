@@ -1,4 +1,5 @@
 import difflib
+import ipaddress
 import json
 import logging
 import os
@@ -84,7 +85,7 @@ from .responses import (
     Page,
 )
 
-from .configuration import validate_environment, reserved_demo_email, registration_allowed, live_request_limit
+from .configuration import validate_environment, trusted_proxy_config, reserved_demo_email, registration_allowed, live_request_limit
 from .body_limit import BodyLimit
 from starlette.concurrency import run_in_threadpool
 from hashlib import sha256
@@ -105,6 +106,50 @@ D = Depends(get_db)
 A = Depends(authenticate)
 
 
+DUMMY_HASH = passwords.hash("evalforge-timing-equalizer")
+
+
+def rate_limit_key(address: str) -> str:
+    """Bucket identity for an address: IPv4-mapped IPv6 becomes IPv4, other IPv6 is reduced to its /64."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((int(ip) >> 64 << 64, 64)))
+    return str(ip)
+
+
+def client_address(request: Request):
+    """Client address for per-IP limits.
+
+    Returns the TCP peer unless the peer is inside EVALFORGE_TRUSTED_PROXY_CIDRS and
+    EVALFORGE_TRUSTED_PROXY_HOPS is at least 1. Then the client is the HOPS-th entry from the right of
+    X-Forwarded-For. Entries to its left are client controlled and never read. A missing, short or
+    invalid selected entry falls back to the peer.
+    The caller must put this through rate_limit_key before using it as a bucket.
+    """
+    peer = request.client.host if request.client else "unknown"
+    hops, networks = trusted_proxy_config()
+    if hops < 1 or not networks:
+        return peer
+    try:
+        peer_ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+    if not any(peer_ip in net for net in networks if net.version == peer_ip.version):
+        return peer
+    chain = [e.strip() for h in request.headers.getlist("x-forwarded-for") for e in h.split(",")]
+    if len(chain) < hops:
+        return peer
+    try:
+        return str(ipaddress.ip_address(chain[-hops]))
+    except ValueError:
+        return peer
+
+
 @app.middleware("http")
 async def request_log(request: Request, call_next):
     start = time.perf_counter()
@@ -119,7 +164,7 @@ async def request_log(request: Request, call_next):
     if auth_request or (authorization and request.method in ("POST", "PATCH", "DELETE")):
         try:
             bucket = (
-                "auth:" + request.client.host if auth_request else "write:" + sha256(authorization.encode()).hexdigest()
+                "auth:" + rate_limit_key(client_address(request)) if auth_request else "write:" + sha256(authorization.encode()).hexdigest()
             )
 
             def limit():
@@ -252,7 +297,8 @@ def login(data: Login, db=D):
         raise HTTPException(401, "Invalid credentials")
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     try:
-        if not user or not passwords.verify(user.password_hash, data.password):
+        # Unknown emails verify against a dummy hash so response time does not reveal registration.
+        if not passwords.verify(user.password_hash if user else DUMMY_HASH, data.password) or not user:
             raise ValueError()
     except Exception:
         raise HTTPException(401, "Invalid credentials")

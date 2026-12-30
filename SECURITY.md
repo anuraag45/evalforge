@@ -5,6 +5,8 @@ Imported data and candidate output are untrusted. Pydantic bounds many fields an
 
 Threat assumptions: local loopback demo, trusted operators, isolated database and queue. Configure TLS, strong database password, restricted network, authorization rate limits and resource quotas before exposing a service. Browser XSS remains a risk for bearer tokens. Redaction is heuristic and cannot guarantee sensitive content removal. No live-provider security testing or external penetration test has been performed. LLM-assisted scoring may be influenced by adversarial data and should be validated with labeled examples.
 
+Client addresses for the per-IP login limit: by default the API ignores `X-Forwarded-For` and uses the TCP peer. Set `EVALFORGE_TRUSTED_PROXY_CIDRS` (networks allowed to supply the header) and `EVALFORGE_TRUSTED_PROXY_HOPS` (reverse proxies in front of the web service) to match your real proxy chain. The API reads the entry `HOPS` places from the right of `X-Forwarded-For` and ignores everything to its left. `X-Real-IP` is ignored. IPv6 clients share a bucket per /64. Wrong values or a proxy that passes a caller's `X-Forwarded-For` through weaken the limit. See [deployment notes](docs/DEPLOYMENT.md).
+
 Verification: npm audit and pip-audit against the pinned dependency list reported zero known vulnerabilities on 2026-12-20. See the [recorded Python dependency audit](docs/python-audit.json). API tests exercise workspace isolation, scoped API key revocation, validation and credential redaction. Local JSON Schema references are enforced to prevent external-reference resolution.
 
 ## Hardening verification

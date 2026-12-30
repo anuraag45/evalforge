@@ -1,11 +1,34 @@
+import math
+import re
 from typing import Literal, Any
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from datetime import datetime
 from jsonschema import Draft202012Validator
 
 
+def _reject_non_finite(node):
+    if isinstance(node, float) and not math.isfinite(node):
+        raise ValueError("Non-finite numbers (NaN, Infinity) are not allowed")
+    if isinstance(node, dict):
+        for child in node.values():
+            _reject_non_finite(child)
+    elif isinstance(node, (list, tuple)):
+        for child in node:
+            _reject_non_finite(child)
+
+
+GEMINI_MODEL = re.compile(r"gemini-[A-Za-z0-9._-]+")
+
+
 class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # The request JSON parser accepts NaN/Infinity, but PostgreSQL json columns cannot store them.
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    @model_validator(mode="before")
+    @classmethod
+    def finite_numbers(cls, data):
+        _reject_non_finite(data)
+        return data
 
 
 class Login(Strict):
@@ -92,6 +115,13 @@ class ProviderInput(Name):
     concurrency: int = Field(default=4, ge=1, le=16)
     input_price: float = Field(default=0, ge=0, le=1000)
     output_price: float = Field(default=0, ge=0, le=1000)
+
+    @model_validator(mode="after")
+    def validate_model(self):
+        # Same rule the adapter enforces before building the request URL; reject early instead of per case.
+        if self.kind == "gemini" and not GEMINI_MODEL.fullmatch(self.model):
+            raise ValueError("Invalid Gemini model identifier")
+        return self
 
 
 class PromptInput(Strict):
