@@ -169,7 +169,7 @@ Run `COMPLETED`, 2 success. Answers `30` and `12`; exact match mean 1.0; custom 
 
 ## 5. Security
 
-**18. Secret scan: PASS.** No matches in the working tree or in `git log -p --all` (12 commits) for Google (`AIza…`, `AQ.…`), OpenAI/Anthropic (`sk-…`, `sk-ant-…`), GitHub (`ghp_…`, `github_pat_…`), Slack, AWS (`AKIA…`), PEM private keys, or EvalForge tokens (`ef_…`/`efs_…` of real length):
+**18. Secret scan: PASS.** No matches in the working tree or in `git log -p --all` (25 commits, rescanned 2026-12-30 after the review fixes) for Google (`AIza…`, `AQ.…`), OpenAI/Anthropic (`sk-…`, `sk-ant-…`), GitHub (`ghp_…`, `github_pat_…`), Slack, AWS (`AKIA…`), PEM private keys, or EvalForge tokens (`ef_…`/`efs_…` of real length):
 ```sh
 git grep -nIE "$PATTERN" -- . ; git log -p --all | grep -nE "$PATTERN"
 ```
@@ -249,7 +249,7 @@ Environment: no Docker. API, worker, Postgres and Redis ran through `/projects/s
 
 **Design direction (decision).** The stylesheet already layered three themes. The last one, "Evaluation studio" (light paper surface, deep teal ink, Georgia headings, flat 4px panels, top navigation), is the one that renders, so I kept it as the single direction and did not restyle. Fixes only add accessibility, feedback and touch-target rules, appended to `apps/web/app/globals.css`.
 
-**Screenshots.** `cd apps/web && node scripts/audit_screenshots.mjs before|after` writes `{before,after}-{375,768,1440}-<screen>.png` plus `<phase>-overflow.json` to `apps/web/.audit-screenshots/` by default (git-ignored; pass an output directory as the second argument to change it). The images are not stored in the repository; the key before/after screenshots are attached to PR #2 under the same file names. Screens (18 per width): login, login-error, the 11 sections, experiment-detail, new-experiment-dialog, and empty-overview/datasets/experiments (a fresh account). Full-page PNGs, 110 files, 13 MB total.
+**Screenshots.** `cd apps/web && node scripts/audit_screenshots.mjs before|after` writes `{before,after}-{375,768,1440}-<screen>.png` plus `<phase>-overflow.json` to `apps/web/.audit-screenshots/` by default (git-ignored; pass an output directory as the second argument to change it). The images are not stored in the branch tip; the key before/after screenshots are attached to PR #2 under the same file names. Screens (18 per width): login, login-error, the 11 sections, experiment-detail, new-experiment-dialog, and empty-overview/datasets/experiments (a fresh account). Full-page PNGs, 110 files, 13 MB total. The two commits that added and removed them still hold the PNGs, so the repository history only shrinks if the branch is squash merged into `main`.
 
 | # | Step | Result |
 |---|------|--------|
@@ -275,7 +275,7 @@ Note: the `package-lock.json` diff is larger than the one added dependency becau
 
 **Verification.**
 ```sh
-cd apps/web && npm run lint && npm run typecheck && npm run test && npm run build   # all pass (vitest 1 test)
+cd apps/web && npm run lint && npm run typecheck && npm run test && npm run build   # all pass (vitest 9 tests in 3 files)
 bash /projects/sandbox/run/with-stack.sh --api --worker -- "bash /projects/sandbox/run/audit_ui.sh 'npx playwright test --reporter=line --workers=1'"
 #   14 passed (the 4 existing specs, unmodified, plus the 10 new tests)
 ```
@@ -322,12 +322,12 @@ The sandbox PostgreSQL data directory was deleted and re-created with `initdb` (
 | `scripts/demo_regression_cli.py` and `--block` | | PASS (exit 0 and 1 as designed) |
 | `scripts/benchmark.py`, `benchmark_import.py`, `benchmark_api.py` | | PASS (outputs discarded, `docs/*.json` restored) |
 | Cancel and retry; rate limit | probes `cancel.py`, `ratelimit.py` | PASS: `CANCELLED`, retry 202; first 429 at attempt 31 |
-| Backend pytest | `cd apps/api && pytest -q` | PASS, 97 passed (historical: 71 before the proxy-hops work) |
-| CI layout | `PYTHONPATH=apps/api pytest -q apps/api/tests packages/sdk-python/tests` | PASS, 98 passed (historical: 72) |
+| Backend pytest | `cd apps/api && pytest -q` | PASS, 101 passed (historical: 71 before the proxy-hops work) |
+| CI layout | `PYTHONPATH=apps/api pytest -q apps/api/tests packages/sdk-python/tests` | PASS, 102 passed (historical: 72) |
 | SDK | `pytest -q packages/sdk-python/tests` | PASS, 1 passed |
 | Lint | `ruff check apps/api packages/sdk-python` | PASS |
 | Offline demo | `python apps/api/offline_demo.py` | PASS (expected failing gate shown) |
-| Web | `cd apps/web && npm run lint && npm run typecheck && npm run test && npm run build` | PASS, vitest 5 passed in 2 files (historical: 4) |
+| Web | `cd apps/web && npm run lint && npm run typecheck && npm run test && npm run build` | PASS, vitest 9 passed in 3 files (historical: 4) |
 | Playwright | `with-stack.sh ... audit_ui.sh 'npx playwright test --reporter=line --workers=1'` | PASS, 14 passed |
 | Gemini live | `GEMINI_API_KEY=<redacted> bash with-stack.sh --api --worker -- 'python scripts/demo.py; python scripts/live_gemini_demo.py'` | PASS: `COMPLETED`, 2 success, exact match 1.0, rubric 1.0, latency 2,562 ms and 3,321 ms (mean 2,942 ms), 87 tokens, cost 0.0 (billing not verified). Returned `30` and `12` from model `gemini-3.5-flash-lite`. |
 | Docker Compose, `make test`, production overlay, `scripts/validate_deployment.ps1` | | BLOCKED, no Docker in the sandbox |
@@ -338,9 +338,9 @@ The live run is a genuine new result, but `docs/gemini-live-run.json` was restor
 
 | Claim | Where | Finding | Action |
 |---|---|---|---|
-| "32 passing tests, 87% statement coverage" | README, `docs/TESTING.md`, `STATUS.md` | Measured 98 in the CI layout (97 in `apps/api`; earlier stages measured 65, 71 and 72); coverage not measured here | Kept as publication figure, labelled "not re-measured", measured counts added |
+| "32 passing tests, 87% statement coverage" | README, `docs/TESTING.md`, `STATUS.md` | Measured 102 in the CI layout (101 in `apps/api`; earlier stages measured 65, 71 and 72); coverage not measured here | Kept as publication figure, labelled "not re-measured", measured counts added |
 | "42 tests" | `STATUS.md` (older update) | Superseded by the audit paragraph at the top | Historical heading added to the 2026-12-20 section |
-| "Four Playwright workflows, one frontend unit test" | README, `docs/TESTING.md` | 14 Playwright tests and 5 vitest tests now | Updated with both numbers |
+| "Four Playwright workflows, one frontend unit test" | README, `docs/TESTING.md` | 14 Playwright tests and 9 vitest tests now | Updated with both numbers |
 | "Latest measured local performance" on "Windows 11 host with Linux Docker containers" | `docs/TESTING.md` | Not reproducible here (Linux, no Docker); the audit did not compare numbers | Heading and text relabelled "Historical, not reproduced" |
 | Throughput, latency, fault recovery, deployment validation figures | README "Recorded verification" | Same hardware limitation; fault injection and deployment validation need Docker | Added a sentence that they were not reproduced by the audit |
 | Run path | README "Run locally" | Docker only; Redis 7 requirement undocumented | "Without Docker" section added |
@@ -350,7 +350,7 @@ The live run is a genuine new result, but `docs/gemini-live-run.json` was restor
 
 ## 12. Screenshots index
 
-The screenshots are not stored in the repository (the 110 files were removed from `docs/audit-screenshots/` and the key before/after images are attached to PR #2). Names to match against the attachments: `before-{375,768,1440}-<screen>.png` and `after-{375,768,1440}-<screen>.png` for login and the 11 sections (54 images at each stage plus overflow reports `before-overflow.json`, `after-overflow.json`). Generator, writing to the git-ignored `apps/web/.audit-screenshots/`: `apps/web/scripts/audit_screenshots.mjs`. Details in section 8.
+The screenshots are not stored in the repository (the 110 files were removed from the tree of `docs/audit-screenshots/`, but the commits that added them still contain them, and the key before/after images are attached to PR #2). Names to match against the attachments: `before-{375,768,1440}-<screen>.png` and `after-{375,768,1440}-<screen>.png` for login and the 11 sections (54 images at each stage plus overflow reports `before-overflow.json`, `after-overflow.json`). Generator, writing to the git-ignored `apps/web/.audit-screenshots/`: `apps/web/scripts/audit_screenshots.mjs`. Details in section 8.
 
 ## 13. Remaining BLOCKED or not done
 
@@ -367,7 +367,9 @@ The screenshots are not stored in the repository (the 110 files were removed fro
 
 **Change.** `EVALFORGE_TRUSTED_PROXY_HOPS` (integer, default 0) and `EVALFORGE_TRUSTED_PROXY_CIDRS` (comma separated CIDRs, default empty). The API reads `X-Forwarded-For` only when the TCP peer is inside the CIDRs and hops is at least 1. The client is the entry `hops` places from the right. Hops count the reverse proxies in front of the web service that append to the header; the web proxy forwards the chain unchanged. A short chain, an invalid selected entry or an untrusted peer falls back to the TCP peer address, and leading entries are never read, so spoofed prefixes have no effect. Invalid configuration (negative or non-numeric hops, malformed CIDRs) stops the API at startup. `EVALFORGE_TRUST_PROXY` and `X-EvalForge-Client-IP` were removed because the alias could not be made safe; the old variable is ignored. Details and 1, 2 and 3 hop examples: `docs/DEPLOYMENT.md`.
 
-**Evidence.** `apps/api/tests/test_client_ip.py` (22 tests) and adapted S1 tests in `apps/api/tests/test_audit_regressions.py`; `apps/web/app/clientIp.test.ts`. With the previous `client_address` restored, 8 new or adapted tests failed. Final counts are in section 10.
+**Review follow-up (2026-12-30).** (1) The web route no longer falls back to `X-Real-IP`; a caller can set it, and it would have become a one entry chain trusted at hops 1. (2) The auth bucket key is now `rate_limit_key(client_address)`: IPv6 addresses count per /64 and IPv4-mapped IPv6 counts as IPv4. (3) `docs/DEPLOYMENT.md` no longer says nothing a client sends can select its bucket. The guarantee holds only when hops match the chain and each proxy appends to or overwrites `X-Forwarded-For`. The Caddy sentence was corrected to say Caddy replaces untrusted incoming values. nginx and Traefik settings were added from their documented behaviour, not run here. (4) Weak guard tests got positive controls, and new tests cover IPv6 /64, IPv4-mapped addresses, and the web route attaching the header to the upstream fetch (`apps/web/app/api/[...path]/route.test.ts`). Still not tested: a real proxy chain. A /64 limit also means one busy IPv6 site or carrier NAT shares a bucket; that trade-off was accepted.
+
+**Evidence.** `apps/api/tests/test_client_ip.py` (24 tests) and adapted S1 tests in `apps/api/tests/test_audit_regressions.py`; `apps/web/app/clientIp.test.ts`. The 8-failure check against the previous `client_address` was made before the review follow-up and was not repeated. Final counts are in section 10.
 
 ## 16. Deployment
 
@@ -411,6 +413,9 @@ The screenshots are not stored in the repository (the 110 files were removed fro
 | 2026-12-29 | S2: always run one Argon2 verification at login | Removes the timing signal for unknown emails |
 | 2026-12-29 | Replace the boolean with hops plus CIDRs, remove the old variable and header | Supports proxy chains; no safe single-boolean alias exists |
 | 2026-12-29 | Compose defaults to 0 hops and no CIDRs | Trust nothing until the operator states the real chain |
-| 2026-12-29 | Remove `docs/audit-screenshots` from the branch, attach key images to PR #2 | 13 MB of binaries in git history; the generator writes to a git-ignored path instead |
+| 2026-12-29 | Remove `docs/audit-screenshots` from the branch, attach key images to PR #2 | Keeps 13 MB of binaries out of the branch tip and out of `main` once the PR is squash merged. The commits on this branch still hold the PNGs, so history shrinks only on squash merge into `main`, not by this removal alone. The generator writes to a git-ignored path instead |
 | 2026-12-29 | Keep publication-build figures labelled historical | Not reproducible without Docker; measured counts added beside them |
+| 2026-12-30 | Drop the `X-Real-IP` fallback in the web route | A caller can set it when the proxy does not overwrite it, which made it a spoofable chain |
+| 2026-12-30 | Bucket IPv6 by /64 and map IPv4-mapped IPv6 to IPv4 | One client can rotate addresses inside its /64; accepted cost is that clients sharing a /64 share a bucket |
+| 2026-12-30 | Keep the private account script's simple email pattern and its `EVALFORGE_NEW_PASSWORD` option | Low impact, operator-only tool; the runbook now says to prefer the prompt on shared hosts |
 | 2026-12-30 | Record deployment as BLOCKED instead of deploying a partial stack | No credentials or CLIs, and no free no-card tier runs a persistent Celery worker with beat (section 16) |
