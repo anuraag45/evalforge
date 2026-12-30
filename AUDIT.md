@@ -1,6 +1,6 @@
 # EvalForge audit log
 
-Branch `audit/evalforge-fixes`, started 2026-12-29 (sandbox clock). Each step records PASS, FIXED, BLOCKED or OPEN with the exact command that proves it. Results are from this sandbox run only; nothing below is copied from earlier documentation.
+Branch `audit/evalforge-fixes`, started 2026-12-29 (sandbox clock). Each step records PASS, FIXED, BLOCKED or OPEN with the exact command that proves it. Results are from this sandbox run only; nothing below is copied from earlier documentation. The branch is reviewed through PR #2. Counts in sections 1 to 9 are the values measured at the time of each step and are historical; the final counts are in section 10 (rerun on the final commit).
 
 ## Environment
 
@@ -248,7 +248,7 @@ Environment: no Docker. API, worker, Postgres and Redis ran through `/projects/s
 
 **Design direction (decision).** The stylesheet already layered three themes. The last one, "Evaluation studio" (light paper surface, deep teal ink, Georgia headings, flat 4px panels, top navigation), is the one that renders, so I kept it as the single direction and did not restyle. Fixes only add accessibility, feedback and touch-target rules, appended to `apps/web/app/globals.css`.
 
-**Screenshots.** `cd apps/web && node scripts/audit_screenshots.mjs before|after` writes `docs/audit-screenshots/{before,after}-{375,768,1440}-<screen>.png` plus `<phase>-overflow.json`. Screens (18 per width): login, login-error, the 11 sections, experiment-detail, new-experiment-dialog, and empty-overview/datasets/experiments (a fresh account). Full-page PNGs, 110 files, 13 MB total.
+**Screenshots.** `cd apps/web && node scripts/audit_screenshots.mjs before|after` writes `{before,after}-{375,768,1440}-<screen>.png` plus `<phase>-overflow.json` to `apps/web/.audit-screenshots/` by default (git-ignored; pass an output directory as the second argument to change it). The images are not stored in the repository; the key before/after screenshots are attached to PR #2 under the same file names. Screens (18 per width): login, login-error, the 11 sections, experiment-detail, new-experiment-dialog, and empty-overview/datasets/experiments (a fresh account). Full-page PNGs, 110 files, 13 MB total.
 
 | # | Step | Result |
 |---|------|--------|
@@ -284,7 +284,7 @@ Not done: no light/dark screenshot matrix (dark theme is covered only by the exi
 
 ## 9. S1 and S2 (FEAT-003)
 
-**Decision (S1).** The web proxy now sends the client address in `X-EvalForge-Client-IP` (`apps/web/app/clientIp.ts`: last `X-Forwarded-For` entry, else `X-Real-IP`; the proxy builds a fresh header set, so a client-sent `X-EvalForge-Client-IP` is never forwarded). The API (`client_address` in `apps/api/evalforge_api/main.py`) uses it only when `EVALFORGE_TRUST_PROXY=true` and the value parses as an IP address; otherwise the TCP peer address is used. Reasons: a default-on header would let anyone who can reach the API directly pick a fresh bucket per request and bypass the limit, so it is opt-in. The last `X-Forwarded-For` entry is the one the nearest reverse proxy appended, so a client-supplied prefix (`6.6.6.6, real`) is ignored. Alternatives rejected: reading the first entry (spoofable), trusting the header always (bypass), disabling the auth limit behind the proxy (removes brute-force protection). Defaults: `compose.production.yml` sets `true` (production already requires a TLS reverse proxy in front of web, and the API port is not published); `compose.yml` and `.env.example` set `false` (the local web port has no reverse proxy, so local browser users keep sharing one bucket, which is a known local-only limitation). Documented in `docs/DEPLOYMENT.md` under "Client IP and login rate limit".
+**Decision (S1), superseded by section 14.** The text and commands in this paragraph and the proof block below describe the first implementation (`EVALFORGE_TRUST_PROXY` and `X-EvalForge-Client-IP`), which has since been removed. The web proxy now sends the client address in `X-EvalForge-Client-IP` (`apps/web/app/clientIp.ts`: last `X-Forwarded-For` entry, else `X-Real-IP`; the proxy builds a fresh header set, so a client-sent `X-EvalForge-Client-IP` is never forwarded). The API (`client_address` in `apps/api/evalforge_api/main.py`) uses it only when `EVALFORGE_TRUST_PROXY=true` and the value parses as an IP address; otherwise the TCP peer address is used. Reasons: a default-on header would let anyone who can reach the API directly pick a fresh bucket per request and bypass the limit, so it is opt-in. The last `X-Forwarded-For` entry is the one the nearest reverse proxy appended, so a client-supplied prefix (`6.6.6.6, real`) is ignored. Alternatives rejected: reading the first entry (spoofable), trusting the header always (bypass), disabling the auth limit behind the proxy (removes brute-force protection). Defaults: `compose.production.yml` sets `true` (production already requires a TLS reverse proxy in front of web, and the API port is not published); `compose.yml` and `.env.example` set `false` (the local web port has no reverse proxy, so local browser users keep sharing one bucket, which is a known local-only limitation). Documented in `docs/DEPLOYMENT.md` under "Client IP and login rate limit".
 
 **Decision (S2).** Login now always runs one Argon2 verification (against `DUMMY_HASH` for unknown emails), removing the cheap timing signal. Duplicate registration still returns 409; changing that would break the registration form's error message and is not safe to remove cheaply.
 
@@ -321,12 +321,12 @@ The sandbox PostgreSQL data directory was deleted and re-created with `initdb` (
 | `scripts/demo_regression_cli.py` and `--block` | | PASS (exit 0 and 1 as designed) |
 | `scripts/benchmark.py`, `benchmark_import.py`, `benchmark_api.py` | | PASS (outputs discarded, `docs/*.json` restored) |
 | Cancel and retry; rate limit | probes `cancel.py`, `ratelimit.py` | PASS: `CANCELLED`, retry 202; first 429 at attempt 31 |
-| Backend pytest | `cd apps/api && pytest -q` | PASS, 71 passed |
-| CI layout | `PYTHONPATH=apps/api pytest -q apps/api/tests packages/sdk-python/tests` | PASS, 72 passed |
+| Backend pytest | `cd apps/api && pytest -q` | PASS, 94 passed (historical: 71 before the proxy-hops work) |
+| CI layout | `PYTHONPATH=apps/api pytest -q apps/api/tests packages/sdk-python/tests` | PASS, 95 passed (historical: 72) |
 | SDK | `pytest -q packages/sdk-python/tests` | PASS, 1 passed |
 | Lint | `ruff check apps/api packages/sdk-python` | PASS |
 | Offline demo | `python apps/api/offline_demo.py` | PASS (expected failing gate shown) |
-| Web | `cd apps/web && npm run lint && npm run typecheck && npm run test && npm run build` | PASS, vitest 4 passed |
+| Web | `cd apps/web && npm run lint && npm run typecheck && npm run test && npm run build` | PASS, vitest 5 passed in 2 files (historical: 4) |
 | Playwright | `with-stack.sh ... audit_ui.sh 'npx playwright test --reporter=line --workers=1'` | PASS, 14 passed |
 | Gemini live | `GEMINI_API_KEY=<redacted> bash with-stack.sh --api --worker -- 'python scripts/demo.py; python scripts/live_gemini_demo.py'` | PASS: `COMPLETED`, 2 success, exact match 1.0, rubric 1.0, latency 2,562 ms and 3,321 ms (mean 2,942 ms), 87 tokens, cost 0.0 (billing not verified). Returned `30` and `12` from model `gemini-3.5-flash-lite`. |
 | Docker Compose, `make test`, production overlay, `scripts/validate_deployment.ps1` | | BLOCKED, no Docker in the sandbox |
@@ -337,9 +337,9 @@ The live run is a genuine new result, but `docs/gemini-live-run.json` was restor
 
 | Claim | Where | Finding | Action |
 |---|---|---|---|
-| "32 passing tests, 87% statement coverage" | README, `docs/TESTING.md`, `STATUS.md` | Measured 72 in the CI layout (65 after FEAT-001, 71 in `apps/api`); coverage not measured here | Kept as publication figure, labelled "not re-measured", measured counts added |
+| "32 passing tests, 87% statement coverage" | README, `docs/TESTING.md`, `STATUS.md` | Measured 95 in the CI layout (94 in `apps/api`; earlier stages measured 65, 71 and 72); coverage not measured here | Kept as publication figure, labelled "not re-measured", measured counts added |
 | "42 tests" | `STATUS.md` (older update) | Superseded by the audit paragraph at the top | Historical heading added to the 2026-12-20 section |
-| "Four Playwright workflows, one frontend unit test" | README, `docs/TESTING.md` | 14 Playwright tests and 4 vitest tests now | Updated with both numbers |
+| "Four Playwright workflows, one frontend unit test" | README, `docs/TESTING.md` | 14 Playwright tests and 5 vitest tests now | Updated with both numbers |
 | "Latest measured local performance" on "Windows 11 host with Linux Docker containers" | `docs/TESTING.md` | Not reproducible here (Linux, no Docker); the audit did not compare numbers | Heading and text relabelled "Historical, not reproduced" |
 | Throughput, latency, fault recovery, deployment validation figures | README "Recorded verification" | Same hardware limitation; fault injection and deployment validation need Docker | Added a sentence that they were not reproduced by the audit |
 | Run path | README "Run locally" | Docker only; Redis 7 requirement undocumented | "Without Docker" section added |
@@ -349,12 +349,32 @@ The live run is a genuine new result, but `docs/gemini-live-run.json` was restor
 
 ## 12. Screenshots index
 
-`docs/audit-screenshots/` (110 files): `before-{375,768,1440}-<screen>.png` and `after-{375,768,1440}-<screen>.png` for login and the 11 sections (54 images at each stage plus overflow reports `before-overflow.json`, `after-overflow.json`). Generator: `apps/web/scripts/audit_screenshots.mjs`. Details in section 8.
+The screenshots are not stored in the repository (the 110 files were removed from `docs/audit-screenshots/` and the key before/after images are attached to PR #2). Names to match against the attachments: `before-{375,768,1440}-<screen>.png` and `after-{375,768,1440}-<screen>.png` for login and the 11 sections (54 images at each stage plus overflow reports `before-overflow.json`, `after-overflow.json`). Generator, writing to the git-ignored `apps/web/.audit-screenshots/`: `apps/web/scripts/audit_screenshots.mjs`. Details in section 8.
 
 ## 13. Remaining BLOCKED or not done
 
 - Docker Compose flow, `make test`, production overlay, `scripts/validate_deployment.ps1`, `scripts/resilience.py` (requires Docker): BLOCKED, no Docker in the sandbox.
 - OpenAI and Anthropic live calls: no credentials, controlled-response tests only.
-- `EVALFORGE_TRUST_PROXY` behind a real TLS reverse proxy: not exercised. Local Compose keeps one shared login bucket for all browser users by default.
+- `EVALFORGE_TRUSTED_PROXY_HOPS` and `EVALFORGE_TRUSTED_PROXY_CIDRS` behind a real reverse proxy chain: covered by unit and TestClient tests only, not exercised with a real proxy. Compose defaults (0 hops, no CIDRs) keep one shared login bucket for all browser users until an operator sets both.
 - No dark-theme screenshot matrix; Node `npm audit` was run once (section 5), not repeated after the final dependency state.
 - Coverage percentage not re-measured.
+
+## 14. Trusted proxy hops (replaces the S1 setting)
+
+**Problem.** The first S1 fix trusted a single `X-EvalForge-Client-IP` header behind a boolean, which cannot describe a CDN plus reverse proxy chain and trusted the header from any peer once enabled.
+
+**Change.** `EVALFORGE_TRUSTED_PROXY_HOPS` (integer, default 0) and `EVALFORGE_TRUSTED_PROXY_CIDRS` (comma separated CIDRs, default empty). The API reads `X-Forwarded-For` only when the TCP peer is inside the CIDRs and hops is at least 1. The client is the entry `hops` places from the right. Hops count the reverse proxies in front of the web service that append to the header; the web proxy forwards the chain unchanged. A short chain, an invalid selected entry or an untrusted peer falls back to the TCP peer address, and leading entries are never read, so spoofed prefixes have no effect. Invalid configuration (negative or non-numeric hops, malformed CIDRs) stops the API at startup. `EVALFORGE_TRUST_PROXY` and `X-EvalForge-Client-IP` were removed because the alias could not be made safe; the old variable is ignored. Details and 1, 2 and 3 hop examples: `docs/DEPLOYMENT.md`.
+
+**Evidence.** `apps/api/tests/test_client_ip.py` (22 tests) and adapted S1 tests in `apps/api/tests/test_audit_regressions.py`; `apps/web/app/clientIp.test.ts`. With the previous `client_address` restored, 8 new or adapted tests failed. Final counts are in section 10.
+
+## 15. Decision log
+
+| Date (sandbox clock) | Decision | Reason |
+|---|---|---|
+| 2026-12-29 | Keep the "Evaluation studio" theme for the UI fixes | It is the theme that renders; no redesign needed |
+| 2026-12-29 | S1 first fix: opt-in `EVALFORGE_TRUST_PROXY` | Default-on header would let direct API callers bypass the limit |
+| 2026-12-29 | S2: always run one Argon2 verification at login | Removes the timing signal for unknown emails |
+| 2026-12-29 | Replace the boolean with hops plus CIDRs, remove the old variable and header | Supports proxy chains; no safe single-boolean alias exists |
+| 2026-12-29 | Compose defaults to 0 hops and no CIDRs | Trust nothing until the operator states the real chain |
+| 2026-12-29 | Remove `docs/audit-screenshots` from the branch, attach key images to PR #2 | 13 MB of binaries in git history; the generator writes to a git-ignored path instead |
+| 2026-12-29 | Keep publication-build figures labelled historical | Not reproducible without Docker; measured counts added beside them |

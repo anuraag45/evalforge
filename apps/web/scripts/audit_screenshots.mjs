@@ -1,5 +1,6 @@
 // UI audit screenshots. Usage (stack + web server must be running):
 //   node scripts/audit_screenshots.mjs <before|after> [outDir]
+// Default outDir is apps/web/.audit-screenshots (git-ignored). Screenshots are not stored in the repo.
 // Reads EVALFORGE_WEB_URL (default http://localhost:13000). Run from apps/web so
 // that @playwright/test resolves: cd apps/web && node scripts/audit_screenshots.mjs before
 import {chromium} from '@playwright/test';
@@ -7,7 +8,7 @@ import {mkdirSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
 const phase = process.argv[2] || 'before';
-const out = resolve(process.argv[3] || '../../docs/audit-screenshots');
+const out = resolve(process.argv[3] || '.audit-screenshots');
 const base = process.env.EVALFORGE_WEB_URL || 'http://localhost:13000';
 const widths = [375, 768, 1440];
 const sections = ['Overview', 'Projects', 'Datasets', 'Models', 'Prompts', 'Experiments', 'Comparisons', 'RAG Evaluation', 'Agent Traces', 'Regressions', 'Settings'];
