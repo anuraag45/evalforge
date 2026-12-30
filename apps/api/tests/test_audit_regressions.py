@@ -175,6 +175,25 @@ def test_spoofed_leading_entries_do_not_buy_new_login_buckets(monkeypatch):
     _flush_auth_buckets()
 
 
+def test_ipv6_addresses_in_one_64_share_a_login_bucket(monkeypatch):
+    c = _trust_testclient(monkeypatch)
+    _flush_auth_buckets()
+    prefix = f"2001:db8:{uuid4().hex[:4]}:{uuid4().hex[:4]}"
+    statuses = [_login_status(c, f"{prefix}:{i + 1}::{i + 7}") for i in range(31)]
+    assert statuses[-1] == 429
+    assert _login_status(c, f"2001:db8:{uuid4().hex[:4]}:{uuid4().hex[:4]}::1") == 401
+    _flush_auth_buckets()
+
+
+def test_ipv4_mapped_ipv6_shares_the_ipv4_login_bucket(monkeypatch):
+    c = _trust_testclient(monkeypatch)
+    _flush_auth_buckets()
+    last = uuid4().int % 200 + 1
+    statuses = [_login_status(c, f"203.0.113.{last}" if i % 2 else f"::ffff:203.0.113.{last}") for i in range(31)]
+    assert statuses[-1] == 429
+    _flush_auth_buckets()
+
+
 def test_invalid_forwarded_client_ip_falls_back_to_peer(monkeypatch):
     c = _trust_testclient(monkeypatch)
     _flush_auth_buckets()

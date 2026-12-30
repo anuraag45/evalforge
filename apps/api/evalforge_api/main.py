@@ -109,6 +109,19 @@ A = Depends(authenticate)
 DUMMY_HASH = passwords.hash("evalforge-timing-equalizer")
 
 
+def rate_limit_key(address: str) -> str:
+    """Bucket identity for an address: IPv4-mapped IPv6 becomes IPv4, other IPv6 is reduced to its /64."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 6:
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((int(ip) >> 64 << 64, 64)))
+    return str(ip)
+
+
 def client_address(request: Request):
     """Client address for per-IP limits.
 
@@ -116,6 +129,7 @@ def client_address(request: Request):
     EVALFORGE_TRUSTED_PROXY_HOPS is at least 1. Then the client is the HOPS-th entry from the right of
     X-Forwarded-For. Entries to its left are client controlled and never read. A missing, short or
     invalid selected entry falls back to the peer.
+    The caller must put this through rate_limit_key before using it as a bucket.
     """
     peer = request.client.host if request.client else "unknown"
     hops, networks = trusted_proxy_config()
@@ -150,7 +164,7 @@ async def request_log(request: Request, call_next):
     if auth_request or (authorization and request.method in ("POST", "PATCH", "DELETE")):
         try:
             bucket = (
-                "auth:" + client_address(request) if auth_request else "write:" + sha256(authorization.encode()).hexdigest()
+                "auth:" + rate_limit_key(client_address(request)) if auth_request else "write:" + sha256(authorization.encode()).hexdigest()
             )
 
             def limit():

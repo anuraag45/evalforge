@@ -2,7 +2,7 @@ import pytest
 from starlette.requests import Request
 
 from evalforge_api.configuration import trusted_proxy_config, validate_environment
-from evalforge_api.main import client_address
+from evalforge_api.main import client_address, rate_limit_key
 
 PEER = "10.1.2.3"
 
@@ -25,6 +25,9 @@ def trust(monkeypatch):
 
 def test_default_trusts_nothing(trust):
     assert client_address(req("203.0.113.9")) == PEER
+    # control: the same request is trusted once both settings are present, so this test fails if trust is hard-wired off
+    trust(1)
+    assert client_address(req("203.0.113.9")) == "203.0.113.9"
 
 
 def test_hops_without_cidrs_or_cidrs_without_hops_trust_nothing(trust, monkeypatch):
@@ -32,11 +35,14 @@ def test_hops_without_cidrs_or_cidrs_without_hops_trust_nothing(trust, monkeypat
     assert client_address(req("203.0.113.9")) == PEER
     trust(0, "10.0.0.0/8")
     assert client_address(req("203.0.113.9")) == PEER
+    trust(1, "10.0.0.0/8")
+    assert client_address(req("203.0.113.9")) == "203.0.113.9"
 
 
 def test_header_from_untrusted_peer_is_ignored(trust):
     trust(1)
     assert client_address(req("203.0.113.9", peer="198.51.100.7")) == "198.51.100.7"
+    assert client_address(req("203.0.113.9", peer="10.200.0.1")) == "203.0.113.9"
 
 
 def test_one_hop_uses_last_entry(trust):
@@ -124,3 +130,19 @@ def test_bad_cidrs_rejected(monkeypatch, cidrs):
 def test_old_boolean_setting_no_longer_trusts_anything(trust, monkeypatch):
     monkeypatch.setenv("EVALFORGE_TRUST_PROXY", "true")
     assert client_address(req("203.0.113.9")) == PEER
+    assert client_address(req("203.0.113.9", peer="10.200.0.1")) == "10.200.0.1"
+    trust(1)
+    assert client_address(req("203.0.113.9")) == "203.0.113.9"
+
+
+def test_rate_limit_key_groups_ipv6_by_64():
+    assert rate_limit_key("2001:db8:1:2:aaaa:bbbb:cccc:dddd") == "2001:db8:1:2::/64"
+    assert rate_limit_key("2001:db8:1:2::1") == rate_limit_key("2001:db8:1:2:ffff::9")
+    assert rate_limit_key("2001:db8:1:3::1") != rate_limit_key("2001:db8:1:2::1")
+
+
+def test_rate_limit_key_normalizes_ipv4_mapped_and_keeps_ipv4():
+    assert rate_limit_key("::ffff:203.0.113.9") == "203.0.113.9"
+    assert rate_limit_key("::ffff:cb00:7109") == "203.0.113.9"
+    assert rate_limit_key("203.0.113.9") == "203.0.113.9"
+    assert rate_limit_key("unknown") == "unknown"
