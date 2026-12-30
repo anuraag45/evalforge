@@ -3,7 +3,7 @@
 Run `python -m pip install -r apps/api/requirements.txt` in a Python 3.12+ virtual environment, then `python apps/api/offline_demo.py`. Three constructed answers exercise the real exact-match scorer. Inspect the Lima mismatch and the expected failing five-point regression gate. This example needs no database, API key or model. The separate distributed fixture provider deliberately selects hits by case ID. Its throughput, estimated tokens and simulated costs cannot predict live model performance.
 
 
-EvalForge is a developer-first workspace for LLM evaluation, RAG benchmarking, AI-agent tracing, and automated regression gates. It runs locally with a deterministic fixture provider. Gemini free tier is the supported live provider.
+EvalForge is a developer-first workspace for LLM evaluation, RAG benchmarking, AI-agent tracing, and automated regression gates. The supported project workflow runs locally with Docker Compose and the deterministic offline fixture provider. It needs no model API key. Hosted deployment and live inference are outside the current project scope.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [GitHub Actions](https://github.com/anuraag45/evalforge/actions) · [Architecture](docs/ARCHITECTURE.md) · [Portfolio context](PORTFOLIO_CONTEXT.md)
@@ -83,8 +83,8 @@ Dataset edits and imports publish new versions. Prompt edits produce immutable v
 | Provider | Verification |
 |---|---|
 | Deterministic fixture | Full offline runs, scoring, release gates, and fault tests |
-| Gemini | Live generation and structured judging with Gemini 3.5 Flash-Lite |
-| OpenAI and Anthropic | Out of scope: owner has no budget for paid APIs. Gemini free tier is the supported live provider. Controlled adapter responses are covered by tests. |
+| Gemini | Historical free-tier verification of generation and structured judging with Gemini 3.5 Flash-Lite |
+| OpenAI and Anthropic | Controlled adapter responses covered by tests. Live calls are out of scope. |
 
 | Deterministic metric | Calculation |
 |---|---|
@@ -129,13 +129,7 @@ python scripts/demo.py
 
 Open [localhost:13000](http://localhost:13000). Sign in as `demo@evalforge.local` with `EvalForge-demo-local-2026`. This synthetic local demo creates two 80-case fixture runs with 90% and 60% exact match and both passing and failing gates. The [five-minute interview guide](docs/INTERVIEW_GUIDE.md) covers datasets, results, release decisions and traces.
 
-### Live Gemini evaluation
-
-Start with the seeded stack. Supply `GEMINI_API_KEY` privately in the server environment and recreate the API and worker with `docker compose up -d --wait api worker`. Run `python scripts/live_gemini_demo.py` to submit two synthetic cases to Gemini 3.5 Flash-Lite. Select the **Gemini live validation** project and open **Experiments** to inspect model responses and custom rubric evidence. You can also configure a Gemini provider and start a small evaluation in the UI. Provider eligibility and rates depend on your account. EvalForge reports estimates from configured prices.
-
-### Docker deployment
-
-For private deployment, use `docker compose -f compose.yml -f compose.production.yml up -d --build --wait` after setting strong database credentials and an HTTPS origin. See [deployment, backups and configuration](docs/DEPLOYMENT.md). Per-IP login limits behind a reverse proxy need `EVALFORGE_TRUSTED_PROXY_HOPS` and `EVALFORGE_TRUSTED_PROXY_CIDRS`, which must match your real proxy chain. Both default to trusting nothing.
+From the repository root, run `docker compose stop` to pause the local stack while keeping its data. Run `docker compose up -d --wait` to start it again. The [Compose configuration and verification guide](docs/DEPLOYMENT.md) covers local production-mode checks and backups.
 
 ## API, SDK and CI
 
