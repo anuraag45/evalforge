@@ -135,7 +135,7 @@ Start with the seeded stack. Supply `GEMINI_API_KEY` privately in the server env
 
 ### Docker deployment
 
-For private deployment, use `docker compose -f compose.yml -f compose.production.yml up -d --build --wait` after setting strong database credentials and an HTTPS origin. See [deployment, backups and configuration](docs/DEPLOYMENT.md).
+For private deployment, use `docker compose -f compose.yml -f compose.production.yml up -d --build --wait` after setting strong database credentials and an HTTPS origin. See [deployment, backups and configuration](docs/DEPLOYMENT.md). Per-IP login limits behind a reverse proxy need `EVALFORGE_TRUSTED_PROXY_HOPS` and `EVALFORGE_TRUSTED_PROXY_CIDRS`, which must match your real proxy chain. Both default to trusting nothing.
 
 ## API, SDK and CI
 

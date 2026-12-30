@@ -12,7 +12,9 @@ services:
       EVALFORGE_ENV: production
       EVALFORGE_ALLOW_REGISTRATION: ${EVALFORGE_ALLOW_REGISTRATION:-false}
       EVALFORGE_LIVE_REQUEST_LIMIT: ${EVALFORGE_LIVE_REQUEST_LIMIT:-200}
-      EVALFORGE_TRUST_PROXY: ${EVALFORGE_TRUST_PROXY:-true}
+      # Must match the real proxy chain. Defaults trust no forwarding header. See docs/DEPLOYMENT.md.
+      EVALFORGE_TRUSTED_PROXY_HOPS: ${EVALFORGE_TRUSTED_PROXY_HOPS:-0}
+      EVALFORGE_TRUSTED_PROXY_CIDRS: ${EVALFORGE_TRUSTED_PROXY_CIDRS:-}
       WEB_ORIGIN: ${WEB_ORIGIN:?Set HTTPS public origin}
   worker:
     environment:

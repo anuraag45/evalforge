@@ -125,8 +125,8 @@ def test_valid_live_request_limit(monkeypatch):
     assert live_request_limit() == 200
 
 
-def _login_status(c, ip=None, email="nobody@example.test"):
-    headers = {"X-EvalForge-Client-IP": ip} if ip else {}
+def _login_status(c, xff=None, email="nobody@example.test"):
+    headers = {"X-Forwarded-For": xff} if xff else {}
     return c.post("/api/v1/auth/login", json={"email": email, "password": "wrong-password-1"}, headers=headers).status_code
 
 
@@ -137,10 +137,16 @@ def _flush_auth_buckets():
         redis.delete(key)
 
 
+def _trust_testclient(monkeypatch, hops="1"):
+    # Starlette's TestClient reports the peer as the host name "testclient", which is not an IP. Pin a peer address.
+    monkeypatch.setenv("EVALFORGE_TRUSTED_PROXY_HOPS", hops)
+    monkeypatch.setenv("EVALFORGE_TRUSTED_PROXY_CIDRS", "10.0.0.0/8")
+    return TestClient(app, raise_server_exceptions=False, client=("10.1.2.3", 50000))
+
+
 def test_forwarded_client_ip_separates_login_buckets_when_proxy_trusted(monkeypatch):
     # S1: behind the web proxy every browser user shared one bucket. Distinct forwarded addresses must not.
-    monkeypatch.setenv("EVALFORGE_TRUST_PROXY", "true")
-    c = TestClient(app, raise_server_exceptions=False)
+    c = _trust_testclient(monkeypatch)
     _flush_auth_buckets()
     noisy = f"203.0.113.{uuid4().int % 200 + 1}"
     quiet = f"198.51.100.{uuid4().int % 200 + 1}"
@@ -150,8 +156,9 @@ def test_forwarded_client_ip_separates_login_buckets_when_proxy_trusted(monkeypa
 
 
 def test_forwarded_client_ip_is_ignored_unless_trusted(monkeypatch):
-    # Spoofing the header must not buy a fresh bucket when EVALFORGE_TRUST_PROXY is unset.
-    monkeypatch.delenv("EVALFORGE_TRUST_PROXY", raising=False)
+    # Spoofing the header must not buy a fresh bucket when no trusted proxy is configured (the default).
+    monkeypatch.delenv("EVALFORGE_TRUSTED_PROXY_HOPS", raising=False)
+    monkeypatch.delenv("EVALFORGE_TRUSTED_PROXY_CIDRS", raising=False)
     c = TestClient(app, raise_server_exceptions=False)
     _flush_auth_buckets()
     statuses = [_login_status(c, f"203.0.113.{i + 1}") for i in range(31)]
@@ -159,9 +166,17 @@ def test_forwarded_client_ip_is_ignored_unless_trusted(monkeypatch):
     _flush_auth_buckets()
 
 
+def test_spoofed_leading_entries_do_not_buy_new_login_buckets(monkeypatch):
+    c = _trust_testclient(monkeypatch)
+    _flush_auth_buckets()
+    real = f"203.0.113.{uuid4().int % 200 + 1}"
+    statuses = [_login_status(c, f"192.0.2.{i + 1}, {real}") for i in range(31)]
+    assert statuses[-1] == 429
+    _flush_auth_buckets()
+
+
 def test_invalid_forwarded_client_ip_falls_back_to_peer(monkeypatch):
-    monkeypatch.setenv("EVALFORGE_TRUST_PROXY", "true")
-    c = TestClient(app, raise_server_exceptions=False)
+    c = _trust_testclient(monkeypatch)
     _flush_auth_buckets()
     statuses = [_login_status(c, "not-an-ip") for _ in range(31)]
     assert statuses[-1] == 429

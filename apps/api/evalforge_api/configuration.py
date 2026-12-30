@@ -1,3 +1,4 @@
+import ipaddress
 import os
 from urllib.parse import urlsplit
 
@@ -18,6 +19,7 @@ def validate_environment():
     limit = os.getenv("EVALFORGE_LIVE_REQUEST_LIMIT")
     if limit is not None and (not limit.strip().isdigit() or int(limit) < 1):
         raise RuntimeError("EVALFORGE_LIVE_REQUEST_LIMIT must be a positive integer")
+    trusted_proxy_config()
     return mode
 
 
@@ -35,3 +37,23 @@ def registration_allowed():
 
 def live_request_limit():
     return int(os.getenv("EVALFORGE_LIVE_REQUEST_LIMIT", "200" if production() else "100000"))
+
+
+def trusted_proxy_config():
+    """Validated (hops, networks) from EVALFORGE_TRUSTED_PROXY_HOPS and EVALFORGE_TRUSTED_PROXY_CIDRS.
+
+    Defaults are 0 and empty, which trust no forwarding header.
+    """
+    raw_hops = os.getenv("EVALFORGE_TRUSTED_PROXY_HOPS", "0").strip() or "0"
+    if not raw_hops.isascii() or not raw_hops.isdigit():
+        raise RuntimeError("EVALFORGE_TRUSTED_PROXY_HOPS must be an integer of 0 or more")
+    networks = []
+    for item in os.getenv("EVALFORGE_TRUSTED_PROXY_CIDRS", "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(item, strict=False))
+        except ValueError:
+            raise RuntimeError(f"EVALFORGE_TRUSTED_PROXY_CIDRS contains an invalid CIDR: {item!r}") from None
+    return int(raw_hops), tuple(networks)

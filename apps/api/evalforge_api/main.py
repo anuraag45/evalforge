@@ -85,7 +85,7 @@ from .responses import (
     Page,
 )
 
-from .configuration import validate_environment, reserved_demo_email, registration_allowed, live_request_limit
+from .configuration import validate_environment, trusted_proxy_config, reserved_demo_email, registration_allowed, live_request_limit
 from .body_limit import BodyLimit
 from starlette.concurrency import run_in_threadpool
 from hashlib import sha256
@@ -107,18 +107,33 @@ A = Depends(authenticate)
 
 
 DUMMY_HASH = passwords.hash("evalforge-timing-equalizer")
-CLIENT_IP_HEADER = "x-evalforge-client-ip"
 
 
 def client_address(request: Request):
-    """Peer address, or the web proxy's forwarded client address when EVALFORGE_TRUST_PROXY=true."""
+    """Client address for per-IP limits.
+
+    Returns the TCP peer unless the peer is inside EVALFORGE_TRUSTED_PROXY_CIDRS and
+    EVALFORGE_TRUSTED_PROXY_HOPS is at least 1. Then the client is the HOPS-th entry from the right of
+    X-Forwarded-For. Entries to its left are client controlled and never read. A missing, short or
+    invalid selected entry falls back to the peer.
+    """
     peer = request.client.host if request.client else "unknown"
-    if os.getenv("EVALFORGE_TRUST_PROXY", "false").lower() == "true":
-        try:
-            return str(ipaddress.ip_address(request.headers.get(CLIENT_IP_HEADER, "").strip()))
-        except ValueError:
-            pass
-    return peer
+    hops, networks = trusted_proxy_config()
+    if hops < 1 or not networks:
+        return peer
+    try:
+        peer_ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+    if not any(peer_ip in net for net in networks if net.version == peer_ip.version):
+        return peer
+    chain = [e.strip() for h in request.headers.getlist("x-forwarded-for") for e in h.split(",")]
+    if len(chain) < hops:
+        return peer
+    try:
+        return str(ipaddress.ip_address(chain[-hops]))
+    except ValueError:
+        return peer
 
 
 @app.middleware("http")
