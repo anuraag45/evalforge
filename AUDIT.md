@@ -45,6 +45,7 @@ Branch `audit/evalforge-fixes`, started 2026-12-29 (sandbox clock). Each step re
 | 29 | README/docs claims without code or evidence | FIXED or relabelled (section 11) |
 | 30 | Full rerun from an empty database | PASS except Docker (section 10) |
 | 31 | Gemini live demo, final rerun | PASS (section 10) |
+| 32 | Deployment | BLOCKED, nothing deployed (section 16) |
 
 ## 1. Automated suites (baseline, before any change)
 
@@ -358,6 +359,7 @@ The screenshots are not stored in the repository (the 110 files were removed fro
 - `EVALFORGE_TRUSTED_PROXY_HOPS` and `EVALFORGE_TRUSTED_PROXY_CIDRS` behind a real reverse proxy chain: covered by unit and TestClient tests only, not exercised with a real proxy. Compose defaults (0 hops, no CIDRs) keep one shared login bucket for all browser users until an operator sets both.
 - No dark-theme screenshot matrix; Node `npm audit` was run once (section 5), not repeated after the final dependency state.
 - Coverage percentage not re-measured.
+- Deployment: BLOCKED, nothing was deployed (section 16).
 
 ## 14. Trusted proxy hops (replaces the S1 setting)
 
@@ -366,6 +368,39 @@ The screenshots are not stored in the repository (the 110 files were removed fro
 **Change.** `EVALFORGE_TRUSTED_PROXY_HOPS` (integer, default 0) and `EVALFORGE_TRUSTED_PROXY_CIDRS` (comma separated CIDRs, default empty). The API reads `X-Forwarded-For` only when the TCP peer is inside the CIDRs and hops is at least 1. The client is the entry `hops` places from the right. Hops count the reverse proxies in front of the web service that append to the header; the web proxy forwards the chain unchanged. A short chain, an invalid selected entry or an untrusted peer falls back to the TCP peer address, and leading entries are never read, so spoofed prefixes have no effect. Invalid configuration (negative or non-numeric hops, malformed CIDRs) stops the API at startup. `EVALFORGE_TRUST_PROXY` and `X-EvalForge-Client-IP` were removed because the alias could not be made safe; the old variable is ignored. Details and 1, 2 and 3 hop examples: `docs/DEPLOYMENT.md`.
 
 **Evidence.** `apps/api/tests/test_client_ip.py` (22 tests) and adapted S1 tests in `apps/api/tests/test_audit_regressions.py`; `apps/web/app/clientIp.test.ts`. With the previous `client_address` restored, 8 new or adapted tests failed. Final counts are in section 10.
+
+## 16. Deployment
+
+**Status: BLOCKED. Nothing was deployed.** No URL exists for this project and none is claimed.
+
+**Why it is blocked.**
+
+1. The sandbox cannot do it. No provider CLIs are on PATH (`vercel`, `flyctl`, `fly`, `render`, `koyeb`, `railway`) and no provider token variables are set (variable names were checked, none for Vercel, Fly, Render, Neon, Upstash, Railway or Koyeb). `gh` is present but its enterprise token is invalid. Docker is not available. Account signup and browser verification need the owner.
+2. No free, no-card combination runs the stack reliably. EvalForge needs a Next web app, a FastAPI API, a Celery worker with beat (an always-running process with no HTTP port), PostgreSQL and Redis 7+. Deploying only the Vercel Hobby web app would give a frontend whose `/api/*` proxy has no reachable API, so it was not done.
+
+**Provider findings.** Fetched 2026-12-30 from the linked pages. Costs are only those stated on those pages. Lines marked "estimate" are my arithmetic, not a measurement.
+
+| Provider | Facts from the page | Verdict |
+|---|---|---|
+| Render ([free](https://render.com/docs/free)) | Free types are Static Site, Web Service, Postgres and Key Value only. Other service types, such as Background Worker, do not support Free instances. Free web services spin down after 15 minutes without traffic (about 1 minute to wake). Free Postgres expires after 30 days (deleted after 14 more), 1 GB, no backups. Free Key Value is in-memory and loses data on restart. | Not viable. No free worker type, web services sleep, Postgres expires. |
+| Fly.io ([pricing](https://docs.fly.io/about/pricing)) | New account gets $1 credit without a card, expiring in 7 days. The $5/month usage credit applies only after a card is added. shared-cpu-1x: 256 MB $2.19/month, 512 MB $3.69/month, 1 GB $6.70/month. Managed Postgres Developer $4/month. | Needs a card. 3 machines at 512 MB (web, API, worker with beat) are $11.07/month, plus $4 Postgres, about $15/month before the $5 credit. Redis 7 needs a separate source. |
+| Koyeb ([FAQ](https://www.koyeb.com/docs/faqs/pricing)) | One free web service (512 MB, 0.1 vCPU) and one free Postgres limited to 5 hours of active time. Card required, with a $29 pre-authorization hold. | Not viable. Card, one service, 5 active Postgres hours. |
+| Railway ([free plan](https://docs.railway.com/reference/pricing/free-trial)) | $0 plan without a card, $5 usage credit per month, 1 project with up to 3 services of at most 1 vCPU and 0.5 GB each. Services and databases sleep when idle and stop when the credit is used. Always-on needs Hobby at $5/month. | Not viable free. Needs 5 components against a 3-service cap. Hobby is $5/month plus usage. |
+| Upstash Redis ([pricing](https://upstash.com/pricing/redis)) | Free: 250 MB, 500K commands per month, 1 database. Pay as you go $0.20 per 100K commands. | Size fits. Estimate: Celery with beat and polling issues commands continuously, so 500K per month could be used up within days. Celery needs the TCP `rediss` endpoint, not REST. |
+| Neon ([plans](https://neon.com/docs/introduction/plans)) | Free: 100 CU-hours per project, 1 GB storage, scale to zero after 5 minutes, no card stated. | Suitable for Postgres alone. Estimate: a worker holding a connection keeps compute awake, and 0.25 CU always on is about 180 CU-hours per month, above the 100 allowed. |
+| Oracle Always Free ([FAQ](https://www.oracle.com/cloud/free/)) | Credit or debit card required for identity verification (no prepaid or virtual cards). Idle accounts may be reclaimed. Capacity is limited. | Could host everything on one VM for $0, but needs the owner's card and manual signup. |
+| Vercel Hobby | Not re-fetched. | Web app only. Not deployed alone. |
+
+**Options for the owner, with monthly cost from the pages above.**
+
+| Option | Monthly cost | Needs |
+|---|---|---|
+| A. Oracle Always Free VM with Docker Compose | $0 | Owner's card and signup |
+| B. Fly.io, 3 x 512 MB machines plus Developer Postgres, Redis from Upstash free or a 256 MB Fly machine ($2.19) | about $15.07 before the $5 credit (estimate for the sum; plus $2.19 if Redis runs on Fly) | Owner's card |
+| C. Railway Hobby | $5 plus usage | Owner's account |
+| D. Any single VPS | Not researched, no price quoted | Owner's account |
+
+**What was added instead.** `docs/DEPLOYMENT.md` has a full runbook for a VM with Compose behind a TLS reverse proxy (secrets with `openssl rand`, `EVALFORGE_TRUSTED_PROXY_HOPS` and `EVALFORGE_TRUSTED_PROXY_CIDRS`, registration closed, Alembic through the API start command, the exact `celery -A evalforge_api.worker worker -B --loglevel=INFO --concurrency=2` worker command, health checks, backups) and a short Fly.io variant. The runbook has not been executed against a real host. `scripts/create_private_user.py` creates a private account while registration is closed. It reads the password only from `EVALFORGE_NEW_PASSWORD` or a `getpass` prompt and never prints or logs it. `apps/api/tests/test_scripts.py` covers it with a database fixture: the stored value is an argon2 hash, stdout and stderr do not contain the password, a repeat run is a no-op, and a short password is rejected without being echoed.
 
 ## 15. Decision log
 
@@ -378,3 +413,4 @@ The screenshots are not stored in the repository (the 110 files were removed fro
 | 2026-12-29 | Compose defaults to 0 hops and no CIDRs | Trust nothing until the operator states the real chain |
 | 2026-12-29 | Remove `docs/audit-screenshots` from the branch, attach key images to PR #2 | 13 MB of binaries in git history; the generator writes to a git-ignored path instead |
 | 2026-12-29 | Keep publication-build figures labelled historical | Not reproducible without Docker; measured counts added beside them |
+| 2026-12-30 | Record deployment as BLOCKED instead of deploying a partial stack | No credentials or CLIs, and no free no-card tier runs a persistent Celery worker with beat (section 16) |

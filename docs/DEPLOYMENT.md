@@ -4,7 +4,7 @@
 Run `docker compose up -d --build --wait`. All five services have health checks (PostgreSQL, Redis, API readiness, Celery worker ping and web HTTP). API startup invokes Alembic. /health is liveness; /ready checks DB and Redis. The worker has 90-second Compose shutdown grace. Volumes persist database and Redis AOF.
 
 ## Private production-mode baseline
-The overlay disables public DB, Redis and API ports. The web port binds loopback; configure TLS with a trusted reverse proxy. No external deployment has been performed.
+The overlay disables public DB, Redis and API ports. The web port binds loopback; configure TLS with a trusted reverse proxy. No external deployment has been performed. See the runbook below.
 
 ```powershell
 # Set strong, URL-safe PostgreSQL password and your actual HTTPS origin securely.
@@ -14,6 +14,67 @@ docker compose -f compose.yml -f compose.production.yml up -d --build --wait
 ```
 
 Production startup rejects missing/demo DB credentials and non-HTTPS origins. The demo reserved email and public demo password are rejected. Registration is disabled by default; enable EVALFORGE_ALLOW_REGISTRATION=true only while privately provisioning users, then remove it and recreate API. Production live requests are capped per run (EVALFORGE_LIVE_REQUEST_LIMIT default 200), with additional authentication and write rate limits. Use an authenticated reverse proxy with TLS, request limits, quotas, and a private network. Account provisioning and organization-specific retention policies remain operator responsibilities.
+
+## Runbook: single VM with Compose and a TLS reverse proxy
+
+Status: nothing has been deployed from this repository. The steps below were written from the repository's Compose files and have not been run against a real VM or domain. AUDIT.md section 16 records why a free deployment was not possible. This runbook is for a host you control (for example an Oracle Always Free VM, or any VPS).
+
+1. **Prerequisites.** A Linux VM with Docker Engine and the Compose plugin, a DNS name pointing at it, and ports 80 and 443 open. Keep 3000, 8000, 5432 and 6379 closed to the internet. Clone the repository.
+2. **Generate secrets on the server. Never commit them.**
+
+   ```bash
+   umask 077
+   printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env.production
+   printf 'WEB_ORIGIN=https://your-evalforge.example\n' >> .env.production
+   ```
+
+   `openssl rand -hex` output is URL-safe, as the database URL requires. Keep `.env.production` out of git and readable only by the deploy user. Add `GEMINI_API_KEY`, `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` only through the private server environment or a read-only secret file (see Provider secrets).
+3. **Set the proxy variables to match your chain** (see Client IP and login rate limit). For one reverse proxy on the same host in front of the web container:
+
+   ```bash
+   printf 'EVALFORGE_TRUSTED_PROXY_HOPS=1\n' >> .env.production
+   docker compose --env-file .env.production -f compose.yml -f compose.production.yml up -d db
+   docker network inspect "$(basename "$PWD")_default" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+   ```
+
+   Put that subnet in `EVALFORGE_TRUSTED_PROXY_CIDRS` in `.env.production`, because the API's TCP peer is the web container. With a CDN in front of the proxy use `EVALFORGE_TRUSTED_PROXY_HOPS=2`. The proxy must append to `X-Forwarded-For` and not pass through a caller's value. A wrong value shares one login bucket among all users or lets a caller choose its bucket.
+4. **Keep registration closed.** `EVALFORGE_ALLOW_REGISTRATION` defaults to `false` in `compose.production.yml`. Do not set it. Create accounts with the provisioning script in step 8.
+5. **Start the stack.** The API container runs `alembic upgrade head` before `uvicorn`, so migrations are applied on every start.
+
+   ```bash
+   docker compose --env-file .env.production -f compose.yml -f compose.production.yml up -d --build --wait
+   ```
+
+   The processes are the ones in `compose.yml`:
+
+   - API: `sh -c "alembic upgrade head && uvicorn evalforge_api.main:app --host 0.0.0.0 --port 8000"`
+   - Worker with beat: `celery -A evalforge_api.worker worker -B --loglevel=INFO --concurrency=2`
+
+   Run exactly one worker with `-B`, because a second one would run the beat schedule twice. If you run the worker outside Compose (for example on Fly.io), keep it a persistent process with no HTTP port and the same `DATABASE_URL`, `REDIS_URL` and `EVALFORGE_ENV=production` as the API.
+6. **TLS reverse proxy.** Terminate HTTPS on the host (Caddy, nginx or Traefik) and forward to `127.0.0.1:13000`, the loopback port of the web service. Redirect HTTP to HTTPS and add request size and rate limits. Caddy appends `X-Forwarded-For` itself:
+
+   ```
+   your-evalforge.example {
+       reverse_proxy 127.0.0.1:13000
+   }
+   ```
+7. **Health checks.** Compose checks PostgreSQL (`pg_isready`), Redis (`redis-cli ping`), the API (`/ready`, which checks database and Redis), the web service (HTTP on port 3000) and the worker (`celery -A evalforge_api.worker inspect ping --destination celery@$HOSTNAME`). `docker compose ps` should show every service healthy. From outside, `curl -fsS https://your-evalforge.example/` must succeed. The API port is not published, so `/health` and `/ready` are reachable only from the host network or through `docker compose exec`.
+8. **Create a private account.** The script `scripts/create_private_user.py` writes the user, workspace, owner membership and first project straight to the database, so it works while registration is closed. It reads the password only from `EVALFORGE_NEW_PASSWORD` or a hidden `getpass` prompt (12 to 200 characters), never prints or logs it, and is idempotent: an existing email is left unchanged. Run it from a checkout with the API virtualenv active and `DATABASE_URL` pointing at the production database (for example through an SSH tunnel or on the VM with the database port briefly bound to loopback):
+
+   ```bash
+   cd apps/api
+   read -r -s -p 'New password: ' EVALFORGE_NEW_PASSWORD && echo
+   export EVALFORGE_NEW_PASSWORD
+   python ../../scripts/create_private_user.py --email you@example.com
+   unset EVALFORGE_NEW_PASSWORD
+   ```
+
+   Without the variable the script prompts twice and compares. Typing at the prompt keeps the password out of the shell environment entirely.
+9. **Backups.** Schedule `docker compose exec -T db pg_dump -U evalforge -Fc evalforge > backup.dump` to encrypted storage and test `pg_restore` into a separate database. See Backup and restore.
+
+### Fly.io variant (not tested, needs a credit card)
+
+Three Fly apps (web, API, worker with beat), Fly Postgres and a Redis 7 source. The worker app has no `[http_service]` and runs the Celery command from step 5 as its process. Set secrets with `fly secrets set` (typed at your terminal, never stored in `fly.toml`). Work out the real hop count and the API's peer range before setting `EVALFORGE_TRUSTED_PROXY_HOPS` and `EVALFORGE_TRUSTED_PROXY_CIDRS`. Costs are in AUDIT.md section 16.
 
 ## Client IP and login rate limit
 Login and registration are limited to 30 requests per minute per client address. Browser traffic reaches the API through the web service's `/api/*` proxy, so by default the API sees one address (the web service) for every user.
