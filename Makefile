@@ -5,7 +5,7 @@ dev:
 demo:
 	python scripts/demo.py
 test:
-	docker compose run --rm api pytest -q
+	docker compose run --rm --volume .:/workspace:ro --workdir /workspace/apps/api --env PYTHONPATH=/workspace/apps/api api pytest -q -o cache_dir=/tmp/evalforge-pytest-cache
 lint:
 	docker compose run --rm api ruff check .
 benchmark:

@@ -13,7 +13,7 @@ npm run e2e
 ```
 With the fixture already seeded the browser suite covers all 11 sections, dark and mobile light/dark controls, login/logout/revocation, invalid login and unauthorized access, imports and versioning, rubric creation, prompt versions, provider setup, execution, cancellation, comparison, regression gates and export, RAG and agent trace inspection. It calls the running API/database/queue without mocked whole-app workflows.
 
-Backend integration tests exercise real PostgreSQL/Redis and controlled provider HTTP calls. Live Gemini generation and judging were performed separately with user-supplied credentials. OpenAI/Anthropic are controlled-response tests only.
+Backend integration tests exercise real PostgreSQL/Redis and controlled provider HTTP calls. Live Gemini generation and judging were performed separately with user-supplied credentials. OpenAI and Anthropic live calls are out of scope: owner has no budget for paid APIs. Gemini free tier is the supported live provider. The suite tests both adapters with controlled responses.
 
 On the publication build, 32 backend tests passed at 87% statement coverage (not re-measured). The 2026-12-29 audit (see [AUDIT.md](../AUDIT.md)) measured 102 backend tests in the CI layout (101 in `apps/api`), 1 SDK test, 9 frontend unit tests and 14 Playwright tests (`workflow`, `demo`, `cancel`, `audit` and `ui` specs). The browser suite on the publication build contained four workflows. The backend build emitted a Starlette TestClient deprecation warning.
 
