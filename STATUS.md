@@ -1,3 +1,9 @@
+## v1.0.0 release
+
+EvalForge's GitHub release covers the local Docker Compose workflow with the offline fixture provider. The repository tag versions the application release. The API contract and Python SDK retain their existing versions.
+
+Release verification from a clean checkout brought all five services to healthy, passed 101 API tests, and found no pending Alembic upgrade operations. The two 80-case fixture runs reproduced 90% and 60% exact match. The SDK and regression CLI reproduced PASS (exit 0) and FAIL (exit 1). See [AUDIT.md](AUDIT.md#19-v100-release-verification) and the [GitHub release](https://github.com/anuraag45/evalforge/releases/tag/v1.0.0).
+
 ## Current operating scope
 
 EvalForge will stay local with Docker Compose and the offline fixture provider. Hosted deployment, hosted account provisioning, and live browser verification on a hosted URL are out of scope.

@@ -445,3 +445,18 @@ The README and interview walkthrough now lead with the supported local fixture w
 | `make test` | All 101 API tests passed, with one Starlette TestClient deprecation warning. |
 | `npm run e2e -- --workers=1` in `apps/web` | All 14 headless Chrome tests passed against Compose, including responsive checks at 375, 768 and 1440 px. |
 | `npm audit` in `apps/web` | Updated the transitive ESLint dependency `minimatch` from 11.0.19 to 11.0.31. The resulting lockfile audit reported zero vulnerabilities. |
+
+## 19. v1.0.0 release verification
+
+On 1 January 2027, a clean worktree from main commit `141f403` ran the offline stack in an isolated Compose project with all provider credentials removed from the process. The earlier production overlay, deployment validator, resilience and real-proxy results are in section 17.
+
+| Command | Observed result |
+|---|---|
+| `docker compose up -d --build --wait --wait-timeout 180` | All five services healthy. |
+| `make test` | 101 passed. Starlette reported one TestClient deprecation warning. |
+| `docker compose exec -T api alembic check` | No new upgrade operations detected. |
+| `python scripts/demo.py` | Two completed 80-case fixture runs. Precision scored 90% exact match and Economy scored 60%. Regression outcomes were PASS and FAIL. |
+| `python scripts/demo_regression_cli.py` | PASS returned exit 0. FAIL returned exit 1. |
+| `npm ci` in `apps/web` | Locked install succeeded and reported zero vulnerabilities. |
+
+The release is published on GitHub after green CI. Hosted deployment and paid providers remain outside the release scope.
